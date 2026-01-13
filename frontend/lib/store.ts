@@ -1,7 +1,13 @@
 import {create} from "zustand";
 import {devtools} from "zustand/middleware";
 import type {FruitMetrics, FruitResponse, MatchResponse,} from "./api";
-import {clearDatabase, getIncomingFruit, getMetrics, seedDatabase} from "./api";
+import {
+  clearDatabase,
+  getIncomingAppleStreaming,
+  getIncomingOrangeStreaming,
+  getMetrics,
+  seedDatabase
+} from "./api";
 
 // =============================================================================
 // Types
@@ -42,6 +48,7 @@ interface MatchmakingState {
 
   // UI State
   isLoading: boolean;
+  isStreaming: boolean;
   error: string | null;
 
   // Database state
@@ -67,6 +74,7 @@ const initialState = {
   metrics: null,
   isLoadingMetrics: false,
   isLoading: false,
+  isStreaming: false,
   error: null,
   isSeeding: false,
   seedError: null,
@@ -82,28 +90,64 @@ export const useMatchmakingStore = create<MatchmakingState>()(
           ...initialState,
 
           startNewConversation: async (fruitType: "apple" | "orange") => {
-            set({isLoading: true, error: null});
+            set({isLoading: true, isStreaming: false, error: null, conversation: null});
 
             try {
-              const response = await getIncomingFruit(fruitType);
+              const streamingFn = fruitType === "apple"
+                  ? getIncomingAppleStreaming
+                  : getIncomingOrangeStreaming;
 
-              if (!response.success) {
-                throw new Error("Failed to get incoming fruit");
-              }
-
-              set({
-                conversation: {
-                  fruit: response.fruit,
-                  matches: response.matches,
-                  consultantResponse: response.consultantResponse,
-                  responseTimeMs: response.responseTimeMs,
+              await streamingFn({
+                onFruit: (data) => {
+                  // Show fruit and matches immediately
+                  set({
+                    conversation: {
+                      fruit: data.fruit,
+                      matches: data.matches,
+                      consultantResponse: "",
+                      responseTimeMs: 0,
+                    },
+                    isLoading: false,
+                    isStreaming: true,
+                  });
                 },
-                isLoading: false,
-                error: null,
+                onConsultantChunk: (chunk) => {
+                  // Append chunk to consultant response
+                  const currentConversation = get().conversation;
+                  if (currentConversation) {
+                    set({
+                      conversation: {
+                        ...currentConversation,
+                        consultantResponse: currentConversation.consultantResponse + chunk,
+                      },
+                    });
+                  }
+                },
+                onDone: (responseTimeMs) => {
+                  // Update response time and mark streaming as complete
+                  const currentConversation = get().conversation;
+                  if (currentConversation) {
+                    set({
+                      conversation: {
+                        ...currentConversation,
+                        responseTimeMs,
+                      },
+                      isStreaming: false,
+                    });
+                  }
+                },
+                onError: (error) => {
+                  set({
+                    isLoading: false,
+                    isStreaming: false,
+                    error,
+                  });
+                },
               });
             } catch (error) {
               set({
                 isLoading: false,
+                isStreaming: false,
                 error: error instanceof Error ? error.message : "Unknown error",
               });
             }
@@ -190,6 +234,7 @@ export const useMatchmakingStore = create<MatchmakingState>()(
 
 export const selectConversation = (state: MatchmakingState) => state.conversation;
 export const selectIsLoading = (state: MatchmakingState) => state.isLoading;
+export const selectIsStreaming = (state: MatchmakingState) => state.isStreaming;
 export const selectError = (state: MatchmakingState) => state.error;
 export const selectMatches = (state: MatchmakingState) =>
     state.conversation?.matches ?? [];

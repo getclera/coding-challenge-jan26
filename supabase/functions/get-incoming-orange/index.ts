@@ -7,10 +7,15 @@
  * 3. Parse communication via LLM into structured data
  * 4. Store in SurrealDB
  * 5. Match against apples in the database
- * 6. Generate consultant response via LLM
+ * 6. Generate consultant response via LLM (streamed)
  * 7. Update metrics
  *
  * GET /get-incoming-orange - Generates a new orange and finds matches
+ *
+ * Response is streamed using Server-Sent Events (SSE):
+ * - First event: "fruit" - contains fruit data and matches
+ * - Subsequent events: "consultant_chunk" - streaming consultant response
+ * - Final event: "done" - signals completion with response time
  */
 
 import {
@@ -28,7 +33,7 @@ import {
 } from "../_shared/surrealdb.ts";
 import {findBestMatches} from "../_shared/matching.ts";
 import {
-  generateConsultantResponse,
+  generateConsultantResponseStreaming,
   generateFallbackResponse,
   parseFruitCommunication,
 } from "../_shared/llm.ts";
@@ -52,23 +57,6 @@ interface MatchResponse {
   totalViolations: number;
 }
 
-interface ApiResponse {
-  success: boolean;
-  fruit: {
-    id: string;
-    type: "orange";
-    attributes: FruitRecord["attributes"];
-    preferences: FruitRecord["preferences"];
-    rawCommunication: {
-      attributesText: string;
-      preferencesText: string;
-    };
-  };
-  matches: MatchResponse[];
-  consultantResponse: string;
-  responseTimeMs: number;
-}
-
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -84,135 +72,160 @@ Deno.serve(async (req) => {
 
   const startTime = Date.now();
 
-  try {
-    // Step 1: Generate a random orange
-    const generatedOrange = generateOrange();
+  // Create a readable stream for SSE
+  const stream = new ReadableStream({
+    async start(controller) {
+      const encoder = new TextEncoder();
 
-    // Step 2: Capture natural language communication
-    const attributesText = communicateAttributes(generatedOrange);
-    const preferencesText = communicatePreferences(generatedOrange);
-
-    console.log("Generated orange communication:");
-    console.log("Attributes:", attributesText);
-    console.log("Preferences:", preferencesText);
-
-    // Step 3: Parse communication via LLM
-    let parsedData;
-    try {
-      parsedData = await parseFruitCommunication(attributesText, preferencesText);
-      console.log("Parsed data:", JSON.stringify(parsedData, null, 2));
-    } catch (llmError) {
-      console.error("LLM parsing failed, using generated data:", llmError);
-      // Fallback to using the generated data directly
-      parsedData = {
-        attributes: generatedOrange.attributes,
-        preferences: generatedOrange.preferences,
+      const sendEvent = (event: string, data: unknown) => {
+        controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
       };
-    }
 
-    // Step 4: Store in SurrealDB
-    const orangeRecord = await createOrange({
-      attributes: parsedData.attributes,
-      preferences: parsedData.preferences,
-      raw_communication: {
-        attributes_text: attributesText,
-        preferences_text: preferencesText,
-      },
-    });
+      try {
+        // Step 1: Generate a random orange
+        const generatedOrange = generateOrange();
 
-    console.log("Created orange record:", orangeRecord.id);
+        // Step 2: Capture natural language communication
+        const attributesText = communicateAttributes(generatedOrange);
+        const preferencesText = communicatePreferences(generatedOrange);
 
-    // Step 5: Match against apples
-    const apples = await getAllApples();
-    console.log(`Found ${apples.length} apples to match against`);
+        console.log("Generated orange communication:");
+        console.log("Attributes:", attributesText);
+        console.log("Preferences:", preferencesText);
 
-    const seekerRecord: FruitRecord = {
-      id: orangeRecord.id,
-      attributes: parsedData.attributes,
-      preferences: parsedData.preferences,
-    };
+        // Step 3: Parse communication via LLM
+        let parsedData;
+        try {
+          parsedData = await parseFruitCommunication(attributesText, preferencesText);
+          console.log("Parsed data:", JSON.stringify(parsedData, null, 2));
+        } catch (llmError) {
+          console.error("LLM parsing failed, using generated data:", llmError);
+          parsedData = {
+            attributes: generatedOrange.attributes,
+            preferences: generatedOrange.preferences,
+          };
+        }
 
-    const bestMatches = findBestMatches(seekerRecord, apples, TOP_K_MATCHES);
-    console.log(`Found ${bestMatches.length} best matches`);
+        // Step 4: Store in SurrealDB
+        const orangeRecord = await createOrange({
+          attributes: parsedData.attributes,
+          preferences: parsedData.preferences,
+          raw_communication: {
+            attributes_text: attributesText,
+            preferences_text: preferencesText,
+          },
+        });
 
-    // Save matches to database
-    for (const match of bestMatches) {
-      await createMatch({
-        apple: match.candidateId,
-        orange: orangeRecord.id!,
-        score_apple_to_orange: match.scoreToSeeker,
-        score_orange_to_apple: match.scoreToCandidate,
-        mutual_score: match.mutualScore,
-        violations: match.totalViolations,
-        response_time_ms: 0, // Will update at the end
-      });
-    }
+        console.log("Created orange record:", orangeRecord.id);
 
-    // Step 6: Generate consultant response
-    let consultantResponse: string;
-    try {
-      consultantResponse = await generateConsultantResponse(
-          "orange",
-          attributesText,
-          preferencesText,
-          bestMatches
-      );
-    } catch (llmError) {
-      console.error("LLM consultant response failed:", llmError);
-      consultantResponse = generateFallbackResponse("orange", bestMatches);
-    }
+        // Step 5: Match against apples
+        const apples = await getAllApples();
+        console.log(`Found ${apples.length} apples to match against`);
 
-    // Step 7: Update metrics
-    const responseTimeMs = Date.now() - startTime;
-    const topMatchScore = bestMatches.length > 0 ? bestMatches[0].mutualScore : 0;
-    const topMatchViolations = bestMatches.length > 0 ? bestMatches[0].totalViolations : 0;
+        const seekerRecord: FruitRecord = {
+          id: orangeRecord.id,
+          attributes: parsedData.attributes,
+          preferences: parsedData.preferences,
+        };
 
-    try {
-      await updateMetrics("oranges", topMatchScore, responseTimeMs, topMatchViolations);
-    } catch (metricsError) {
-      console.error("Failed to update metrics:", metricsError);
-    }
+        const bestMatches = findBestMatches(seekerRecord, apples, TOP_K_MATCHES);
+        console.log(`Found ${bestMatches.length} best matches`);
 
-    await closeDb();
+        // Save matches to database
+        for (const match of bestMatches) {
+          await createMatch({
+            apple: match.candidateId,
+            orange: orangeRecord.id!,
+            score_apple_to_orange: match.scoreToSeeker,
+            score_orange_to_apple: match.scoreToCandidate,
+            mutual_score: match.mutualScore,
+            violations: match.totalViolations,
+            response_time_ms: 0,
+          });
+        }
 
-    // Format response
-    const response: ApiResponse = {
-      success: true,
-      fruit: {
-        id: orangeRecord.id!,
-        type: "orange",
-        attributes: parsedData.attributes,
-        preferences: parsedData.preferences,
-        rawCommunication: {
-          attributesText,
-          preferencesText,
-        },
-      },
-      matches: bestMatches.map((match) => ({
-        candidateId: match.candidateId,
-        attributes: match.candidate.attributes,
-        scoreToCandidate: match.scoreToCandidate,
-        scoreToSeeker: match.scoreToSeeker,
-        mutualScore: match.mutualScore,
-        totalViolations: match.totalViolations,
-      })),
-      consultantResponse,
-      responseTimeMs,
-    };
+        // Send fruit data and matches immediately
+        const matchResponses: MatchResponse[] = bestMatches.map((match) => ({
+          candidateId: match.candidateId,
+          attributes: match.candidate.attributes,
+          scoreToCandidate: match.scoreToCandidate,
+          scoreToSeeker: match.scoreToSeeker,
+          mutualScore: match.mutualScore,
+          totalViolations: match.totalViolations,
+        }));
 
-    return new Response(JSON.stringify(response), {
-      headers: {...corsHeaders, "Content-Type": "application/json"},
-    });
+        sendEvent("fruit", {
+          success: true,
+          fruit: {
+            id: orangeRecord.id!,
+            type: "orange",
+            attributes: parsedData.attributes,
+            preferences: parsedData.preferences,
+            rawCommunication: {
+              attributesText,
+              preferencesText,
+            },
+          },
+          matches: matchResponses,
+        });
 
-  } catch (error) {
-    await closeDb();
-    console.error("Error in get-incoming-orange:", error);
-    return new Response(
-        JSON.stringify({
+        // Step 6: Generate consultant response with streaming
+        let fullConsultantResponse = "";
+        try {
+          const stream = await generateConsultantResponseStreaming(
+              "orange",
+              attributesText,
+              preferencesText,
+              bestMatches
+          );
+
+          for await (const chunk of stream) {
+            if (chunk) {
+              fullConsultantResponse += chunk;
+              sendEvent("consultant_chunk", {chunk});
+            }
+          }
+        } catch (llmError) {
+          console.error("LLM consultant response failed:", llmError);
+          fullConsultantResponse = generateFallbackResponse("orange", bestMatches);
+          sendEvent("consultant_chunk", {chunk: fullConsultantResponse});
+        }
+
+        // Step 7: Update metrics
+        const responseTimeMs = Date.now() - startTime;
+        const topMatchScore = bestMatches.length > 0 ? bestMatches[0].mutualScore : 0;
+        const topMatchViolations = bestMatches.length > 0 ? bestMatches[0].totalViolations : 0;
+
+        try {
+          await updateMetrics("oranges", topMatchScore, responseTimeMs, topMatchViolations);
+        } catch (metricsError) {
+          console.error("Failed to update metrics:", metricsError);
+        }
+
+        await closeDb();
+
+        // Send completion event
+        sendEvent("done", {responseTimeMs});
+        controller.close();
+
+      } catch (error) {
+        await closeDb();
+        console.error("Error in get-incoming-orange:", error);
+        sendEvent("error", {
           success: false,
           error: error instanceof Error ? error.message : "Unknown error",
-        }),
-        {headers: {...corsHeaders, "Content-Type": "application/json"}, status: 500}
-    );
-  }
+        });
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive",
+    },
+  });
 });

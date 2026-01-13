@@ -85,6 +85,7 @@ function FruitTypeSelector({
 function ChatPanel() {
   const conversation = useMatchmakingStore((state) => state.conversation);
   const isLoading = useMatchmakingStore((state) => state.isLoading);
+  const isStreaming = useMatchmakingStore((state) => state.isStreaming);
 
   if (isLoading) {
     return (
@@ -132,13 +133,23 @@ function ChatPanel() {
           <div className="mb-2 flex items-center gap-2">
             <span className="text-2xl">💘</span>
             <span className="font-semibold">Romantic Matchmaker</span>
+            {isStreaming && (
+                <span
+                    className="ml-2 inline-flex items-center gap-1 text-xs text-pink-600 dark:text-pink-400">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-pink-500"></span>
+                  typing...
+                </span>
+            )}
           </div>
-          <p className="whitespace-pre-wrap text-sm">{consultantResponse}</p>
+          <p className="whitespace-pre-wrap text-sm">
+            {consultantResponse}
+            {isStreaming && <span className="animate-pulse">▊</span>}
+          </p>
         </div>
 
         {/* Response Time */}
         <div className="text-right text-xs text-muted">
-          Response time: {responseTimeMs}ms
+          {isStreaming ? "Streaming..." : `Response time: ${responseTimeMs}ms`}
         </div>
       </div>
   );
@@ -227,6 +238,7 @@ function MatchCard({match, rank}: { match: MatchResponse; rank: number }) {
 function MatchesPanel() {
   const conversation = useMatchmakingStore((state) => state.conversation);
   const isLoading = useMatchmakingStore((state) => state.isLoading);
+  const isStreaming = useMatchmakingStore((state) => state.isStreaming);
 
   if (isLoading) {
     return (
@@ -251,6 +263,11 @@ function MatchesPanel() {
       <div className="flex h-full flex-col gap-4 overflow-y-auto">
         <div className="text-sm text-muted">
           Top {matches.length} {oppositeType} for this {fruit.type}:
+          {isStreaming && (
+              <span className="ml-2 text-pink-600 dark:text-pink-400">
+                (consultant is analyzing...)
+              </span>
+          )}
         </div>
         {matches.map((match, index) => (
             <MatchCard key={match.candidateId} match={match} rank={index + 1}/>

@@ -108,7 +108,108 @@ export interface MetricsResponse {
 // =============================================================================
 
 /**
- * Get a new incoming apple with matches
+ * Callbacks for streaming fruit response
+ */
+export interface StreamingCallbacks {
+  onFruit: (data: { fruit: FruitResponse; matches: MatchResponse[] }) => void;
+  onConsultantChunk: (chunk: string) => void;
+  onDone: (responseTimeMs: number) => void;
+  onError: (error: string) => void;
+}
+
+/**
+ * Get a new incoming apple with matches (streaming via SSE)
+ */
+export async function getIncomingAppleStreaming(callbacks: StreamingCallbacks): Promise<void> {
+  const response = await fetch(`${FUNCTIONS_URL}/get-incoming-apple`);
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({error: "Unknown error"}));
+    throw new Error(error.error || `HTTP ${response.status}`);
+  }
+
+  await processSSEStream(response, callbacks);
+}
+
+/**
+ * Get a new incoming orange with matches (streaming via SSE)
+ */
+export async function getIncomingOrangeStreaming(callbacks: StreamingCallbacks): Promise<void> {
+  const response = await fetch(`${FUNCTIONS_URL}/get-incoming-orange`);
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({error: "Unknown error"}));
+    throw new Error(error.error || `HTTP ${response.status}`);
+  }
+
+  await processSSEStream(response, callbacks);
+}
+
+/**
+ * Process SSE stream from the backend
+ */
+async function processSSEStream(response: Response, callbacks: StreamingCallbacks): Promise<void> {
+  const reader = response.body?.getReader();
+  if (!reader) {
+    throw new Error("No response body");
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const {done, value} = await reader.read();
+    if (done) {
+      break;
+    }
+
+    buffer += decoder.decode(value, {stream: true});
+
+    // Process complete SSE events
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || ""; // Keep incomplete line in buffer
+
+    let currentEvent = "";
+    let currentData = "";
+
+    for (const line of lines) {
+      if (line.startsWith("event: ")) {
+        currentEvent = line.slice(7);
+      } else if (line.startsWith("data: ")) {
+        currentData = line.slice(6);
+      } else if (line === "" && currentEvent && currentData) {
+        // End of event, process it
+        try {
+          const data = JSON.parse(currentData);
+
+          switch (currentEvent) {
+            case "fruit":
+              callbacks.onFruit({
+                fruit: data.fruit,
+                matches: data.matches,
+              });
+              break;
+            case "consultant_chunk":
+              callbacks.onConsultantChunk(data.chunk);
+              break;
+            case "done":
+              callbacks.onDone(data.responseTimeMs);
+              break;
+            case "error":
+              callbacks.onError(data.error);
+              break;
+          }
+        } catch (e) {
+          console.error("Failed to parse SSE data:", e);
+        }
+
+        currentEvent = "";
+        currentData = "";
+      }
+    }
+  }
+}
+
+/**
+ * Get a new incoming apple with matches (legacy non-streaming)
  */
 export async function getIncomingApple(): Promise<IncomingFruitResponse> {
   const response = await fetch(`${FUNCTIONS_URL}/get-incoming-apple`);
@@ -120,7 +221,7 @@ export async function getIncomingApple(): Promise<IncomingFruitResponse> {
 }
 
 /**
- * Get a new incoming orange with matches
+ * Get a new incoming orange with matches (legacy non-streaming)
  */
 export async function getIncomingOrange(): Promise<IncomingFruitResponse> {
   const response = await fetch(`${FUNCTIONS_URL}/get-incoming-orange`);

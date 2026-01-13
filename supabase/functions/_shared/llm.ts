@@ -274,37 +274,10 @@ export async function generateConsultantResponse(
   const oppositeType = fruitType === "apple" ? "orange" : "apple";
 
   // Format matches for the prompt
-  const matchesDescription = matches
-  .map((match, index) => {
-    const scorePercent = (match.mutualScore * 100).toFixed(1);
-    const attrs = match.candidate.attributes;
+  const matchesDescription = formatMatchesForPrompt(matches);
 
-    let description = `Match #${index + 1} (${scorePercent}% compatibility):\n`;
-    description += `  - Size: ${attrs.size ?? "unknown"}\n`;
-    description += `  - Weight: ${attrs.weight ?? "unknown"}g\n`;
-    description += `  - Shine: ${attrs.shineFactor ?? "unknown"}\n`;
-    description += `  - Has stem: ${attrs.hasStem ?? "unknown"}\n`;
-    description += `  - Has leaf: ${attrs.hasLeaf ?? "unknown"}\n`;
-    description += `  - Has worm: ${attrs.hasWorm ?? "unknown"}\n`;
-    description += `  - Has chemicals: ${attrs.hasChemicals ?? "unknown"}\n`;
-    description += `  - Violations: ${match.totalViolations}`;
-
-    return description;
-  })
-  .join("\n\n");
-
-  const userMessage = `A new ${fruitType} has arrived seeking their perfect ${oppositeType} match!
-
-THEIR SELF-DESCRIPTION:
-${attributesText}
-
-WHAT THEY'RE LOOKING FOR:
-${preferencesText}
-
-POTENTIAL MATCHES FOUND:
-${matchesDescription}
-
-Please provide a romantic, dramatic matchmaker response presenting these matches to the ${fruitType}.`;
+  const userMessage = buildConsultantUserMessage(fruitType, oppositeType, attributesText,
+      preferencesText, matchesDescription);
 
   const response = await client.messages.create({
     model: MODEL,
@@ -325,6 +298,93 @@ Please provide a romantic, dramatic matchmaker response presenting these matches
   }
 
   return textContent.text;
+}
+
+/**
+ * Format matches for the consultant prompt
+ */
+function formatMatchesForPrompt(matches: MutualMatchResult[]): string {
+  return matches
+  .map((match, index) => {
+    const scorePercent = (match.mutualScore * 100).toFixed(1);
+    const attrs = match.candidate.attributes;
+
+    let description = `Match #${index + 1} (${scorePercent}% compatibility):\n`;
+    description += `  - Size: ${attrs.size ?? "unknown"}\n`;
+    description += `  - Weight: ${attrs.weight ?? "unknown"}g\n`;
+    description += `  - Shine: ${attrs.shineFactor ?? "unknown"}\n`;
+    description += `  - Has stem: ${attrs.hasStem ?? "unknown"}\n`;
+    description += `  - Has leaf: ${attrs.hasLeaf ?? "unknown"}\n`;
+    description += `  - Has worm: ${attrs.hasWorm ?? "unknown"}\n`;
+    description += `  - Has chemicals: ${attrs.hasChemicals ?? "unknown"}\n`;
+    description += `  - Violations: ${match.totalViolations}`;
+
+    return description;
+  })
+  .join("\n\n");
+}
+
+/**
+ * Build the user message for consultant response
+ */
+function buildConsultantUserMessage(
+    fruitType: string,
+    oppositeType: string,
+    attributesText: string,
+    preferencesText: string,
+    matchesDescription: string
+): string {
+  return `A new ${fruitType} has arrived seeking their perfect ${oppositeType} match!
+
+THEIR SELF-DESCRIPTION:
+${attributesText}
+
+WHAT THEY'RE LOOKING FOR:
+${preferencesText}
+
+POTENTIAL MATCHES FOUND:
+${matchesDescription}
+
+Please provide a romantic, dramatic matchmaker response presenting these matches to the ${fruitType}.`;
+}
+
+/**
+ * Generate a romantic matchmaker consultant response with streaming
+ * Returns an async generator that yields text chunks
+ */
+export async function* generateConsultantResponseStreaming(
+    fruitType: "apple" | "orange",
+    attributesText: string,
+    preferencesText: string,
+    matches: MutualMatchResult[]
+): AsyncGenerator<string, void, unknown> {
+  const client = getAnthropicClient();
+
+  const oppositeType = fruitType === "apple" ? "orange" : "apple";
+
+  // Format matches for the prompt
+  const matchesDescription = formatMatchesForPrompt(matches);
+
+  const userMessage = buildConsultantUserMessage(fruitType, oppositeType, attributesText,
+      preferencesText, matchesDescription);
+
+  const stream = client.messages.stream({
+    model: MODEL,
+    max_tokens: 1024,
+    system: CONSULTANT_SYSTEM_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content: userMessage,
+      },
+    ],
+  });
+
+  for await (const event of stream) {
+    if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+      yield event.delta.text;
+    }
+  }
 }
 
 // =============================================================================
