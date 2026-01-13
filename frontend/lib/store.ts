@@ -1,178 +1,292 @@
-import { create } from "zustand";
-import { devtools, persist } from "zustand/middleware";
+import {create} from "zustand";
+import {devtools} from "zustand/middleware";
+import type {FruitMetrics, FruitResponse, MatchResponse,} from "./api";
+import {
+  clearDatabase,
+  getIncomingAppleStreaming,
+  getIncomingOrangeStreaming,
+  getMetrics,
+  seedDatabase
+} from "./api";
 
 // =============================================================================
-// ⚠️  DISCLAIMER
-// =============================================================================
-// This store structure is just a STARTING POINT. Feel free to:
-// - Completely redesign the state shape
-// - Remove types/fields that don't fit your solution
-// - Add your own types and actions
-// - Use a different state management approach entirely
-//
-// The types below are examples based on what we imagined - your implementation
-// may look completely different, and that's great!
+// Types
 // =============================================================================
 
-// =============================================================================
-// TYPES (Examples - modify or replace these!)
-// =============================================================================
-
-export interface Apple {
-  id: string;
-  name: string;
-  attributes: Record<string, unknown>;
-  preferences: Record<string, unknown>;
-  createdAt: Date;
+export interface ConversationState {
+  /** The incoming fruit that initiated the conversation */
+  fruit: FruitResponse;
+  /** The matches found for this fruit */
+  matches: MatchResponse[];
+  /** The LLM-generated consultant response */
+  consultantResponse: string;
+  /** Response time in milliseconds */
+  responseTimeMs: number;
 }
 
-export interface Orange {
-  id: string;
-  name: string;
-  attributes: Record<string, unknown>;
-  preferences: Record<string, unknown>;
-  createdAt: Date;
+export interface GlobalMetrics {
+  counts: {
+    apples: number;
+    oranges: number;
+    totalMatches: number;
+  };
+  appleMetrics: FruitMetrics | null;
+  orangeMetrics: FruitMetrics | null;
 }
 
-export interface Match {
-  id: string;
-  appleId: string;
-  orangeId: string;
-  score: number;
-  status: "pending" | "confirmed" | "rejected";
-  createdAt: Date;
-}
-
-export interface Conversation {
-  id: string;
-  type: "apple" | "orange";
-  fruitId: string;
-  messages: ConversationMessage[];
-  status: "active" | "completed" | "error";
-  createdAt: Date;
-}
-
-export interface ConversationMessage {
-  id: string;
-  role: "system" | "user" | "assistant";
-  content: string;
-  timestamp: Date;
+/** Session result for tracking best matches across sessions (in-memory only) */
+export interface SessionResult {
+  fruitType: "apple" | "orange";
+  bestMatchScore: number;
+  responseTimeMs: number;
+  timestamp: number;
 }
 
 // =============================================================================
-// STORE STATE
+// Store State
 // =============================================================================
 
 interface MatchmakingState {
-  // Data
-  apples: Apple[];
-  oranges: Orange[];
-  matches: Match[];
-  conversations: Conversation[];
+  // Current conversation
+  conversation: ConversationState | null;
+
+  // Session history (in-memory, tracks best matches across sessions)
+  sessionHistory: SessionResult[];
+
+  // Global metrics
+  metrics: GlobalMetrics | null;
+  isLoadingMetrics: boolean;
 
   // UI State
-  activeConversationId: string | null;
   isLoading: boolean;
+  isStreaming: boolean;
   error: string | null;
 
+  // Database state
+  isSeeding: boolean;
+  seedError: string | null;
+
   // Actions
-  setApples: (apples: Apple[]) => void;
-  setOranges: (oranges: Orange[]) => void;
-  addMatch: (match: Match) => void;
-  setActiveConversation: (id: string | null) => void;
-  addConversation: (conversation: Conversation) => void;
-  addMessageToConversation: (
-    conversationId: string,
-    message: ConversationMessage
-  ) => void;
-  setLoading: (isLoading: boolean) => void;
+  startNewConversation: (fruitType: "apple" | "orange") => Promise<void>;
+  clearConversation: () => void;
+  seedDatabase: () => Promise<void>;
+  clearDatabase: () => Promise<void>;
+  fetchMetrics: () => Promise<void>;
   setError: (error: string | null) => void;
   reset: () => void;
+  clearSessionHistory: () => void;
 }
 
 // =============================================================================
-// INITIAL STATE
+// Initial State
 // =============================================================================
 
 const initialState = {
-  apples: [],
-  oranges: [],
-  matches: [],
-  conversations: [],
-  activeConversationId: null,
+  conversation: null,
+  sessionHistory: [] as SessionResult[],
+  metrics: null,
+  isLoadingMetrics: false,
   isLoading: false,
+  isStreaming: false,
   error: null,
+  isSeeding: false,
+  seedError: null,
 };
 
 // =============================================================================
-// STORE
+// Store
 // =============================================================================
 
 export const useMatchmakingStore = create<MatchmakingState>()(
-  devtools(
-    persist(
-      (set) => ({
-        ...initialState,
+    devtools(
+        (set, get) => ({
+          ...initialState,
 
-        setApples: (apples) => set({ apples }),
+          startNewConversation: async (fruitType: "apple" | "orange") => {
+            set({isLoading: true, isStreaming: false, error: null, conversation: null});
 
-        setOranges: (oranges) => set({ oranges }),
+            try {
+              const streamingFn = fruitType === "apple"
+                  ? getIncomingAppleStreaming
+                  : getIncomingOrangeStreaming;
 
-        addMatch: (match) =>
-          set((state) => ({
-            matches: [...state.matches, match],
-          })),
+              await streamingFn({
+                onFruit: (data) => {
+                  // Show fruit and matches immediately
+                  set({
+                    conversation: {
+                      fruit: data.fruit,
+                      matches: data.matches,
+                      consultantResponse: "",
+                      responseTimeMs: 0,
+                    },
+                    isLoading: false,
+                    isStreaming: true,
+                  });
 
-        setActiveConversation: (id) => set({ activeConversationId: id }),
+                  // Optimistically update session history for immediate UI feedback
+                  const bestMatchScore = data.matches[0]?.mutualScore ?? 0;
+                  const sessionResult: SessionResult = {
+                    fruitType: data.fruit.type,
+                    bestMatchScore,
+                    responseTimeMs: 0, // Will be updated in onDone
+                    timestamp: Date.now(),
+                  };
 
-        addConversation: (conversation) =>
-          set((state) => ({
-            conversations: [...state.conversations, conversation],
-          })),
+                  set({
+                    sessionHistory: [...get().sessionHistory, sessionResult],
+                  });
 
-        addMessageToConversation: (conversationId, message) =>
-          set((state) => ({
-            conversations: state.conversations.map((conv) =>
-              conv.id === conversationId
-                ? { ...conv, messages: [...conv.messages, message] }
-                : conv
-            ),
-          })),
+                  // Update global metrics from database (backend updated them before sending fruit
+                  // event)
+                  get().fetchMetrics();
+                },
+                onConsultantChunk: (chunk) => {
+                  // Append chunk to consultant response
+                  const currentConversation = get().conversation;
+                  if (currentConversation) {
+                    set({
+                      conversation: {
+                        ...currentConversation,
+                        consultantResponse: currentConversation.consultantResponse + chunk,
+                      },
+                    });
+                  }
+                },
+                onDone: (responseTimeMs) => {
+                  // Update response time and mark streaming as complete
+                  const currentConversation = get().conversation;
+                  if (currentConversation) {
+                    set({
+                      conversation: {
+                        ...currentConversation,
+                        responseTimeMs,
+                      },
+                      isStreaming: false,
+                    });
 
-        setLoading: (isLoading) => set({ isLoading }),
+                    // Update the last session history entry with actual response time
+                    const history = [...get().sessionHistory];
+                    if (history.length > 0) {
+                      history[history.length - 1].responseTimeMs = responseTimeMs;
+                      set({sessionHistory: history});
+                    }
 
-        setError: (error) => set({ error }),
+                    // Final metrics refresh
+                    get().fetchMetrics();
+                  }
+                },
+                onError: (error) => {
+                  set({
+                    isLoading: false,
+                    isStreaming: false,
+                    error,
+                  });
+                },
+              });
+            } catch (error) {
+              set({
+                isLoading: false,
+                isStreaming: false,
+                error: error instanceof Error ? error.message : "Unknown error",
+              });
+            }
+          },
 
-        reset: () => set(initialState),
-      }),
-      {
-        name: "matchmaking-storage",
-        // Only persist specific fields
-        partialize: (state) => ({
-          conversations: state.conversations,
-          matches: state.matches,
+          clearConversation: () => {
+            set({conversation: null, error: null});
+          },
+
+          seedDatabase: async () => {
+            set({isSeeding: true, seedError: null});
+
+            try {
+              const response = await seedDatabase();
+
+              if (!response.success) {
+                throw new Error(response.message || "Failed to seed database");
+              }
+
+              set({isSeeding: false, seedError: null});
+            } catch (error) {
+              set({
+                isSeeding: false,
+                seedError: error instanceof Error ? error.message : "Unknown error",
+              });
+            }
+          },
+
+          clearDatabase: async () => {
+            set({isSeeding: true, seedError: null});
+
+            try {
+              const response = await clearDatabase();
+
+              if (!response.success) {
+                throw new Error(response.message || "Failed to clear database");
+              }
+
+              set({
+                isSeeding: false,
+                seedError: null,
+                conversation: null,
+                metrics: null,
+                sessionHistory: [],
+              });
+            } catch (error) {
+              set({
+                isSeeding: false,
+                seedError: error instanceof Error ? error.message : "Unknown error",
+              });
+            }
+          },
+
+          fetchMetrics: async () => {
+            set({isLoadingMetrics: true});
+
+            try {
+              const response = await getMetrics();
+
+              if (!response.success) {
+                throw new Error("Failed to fetch metrics");
+              }
+
+              set({
+                metrics: response.data,
+                isLoadingMetrics: false,
+              });
+            } catch (error) {
+              console.error("Failed to fetch metrics:", error);
+              set({isLoadingMetrics: false});
+            }
+          },
+
+          setError: (error) => set({error}),
+
+          reset: () => set(initialState),
+
+          clearSessionHistory: () => set({sessionHistory: []}),
         }),
-      }
-    ),
-    { name: "MatchmakingStore" }
-  )
+        {name: "MatchmakingStore"}
+    )
 );
 
 // =============================================================================
-// SELECTORS
+// Selectors
 // =============================================================================
 
-// Example selectors for computed values
-export const selectActiveConversation = (state: MatchmakingState) =>
-  state.conversations.find((c) => c.id === state.activeConversationId);
-
-export const selectMatchCount = (state: MatchmakingState) =>
-  state.matches.length;
-
-export const selectSuccessRate = (state: MatchmakingState) => {
-  const confirmed = state.matches.filter((m) => m.status === "confirmed").length;
-  return state.matches.length > 0
-    ? Math.round((confirmed / state.matches.length) * 100)
-    : 0;
-};
-
+export const selectConversation = (state: MatchmakingState) => state.conversation;
+export const selectIsLoading = (state: MatchmakingState) => state.isLoading;
+export const selectIsStreaming = (state: MatchmakingState) => state.isStreaming;
+export const selectError = (state: MatchmakingState) => state.error;
+export const selectMatches = (state: MatchmakingState) =>
+    state.conversation?.matches ?? [];
+export const selectTopMatch = (state: MatchmakingState) =>
+    state.conversation?.matches[0] ?? null;
+export const selectFruit = (state: MatchmakingState) =>
+    state.conversation?.fruit ?? null;
+export const selectConsultantResponse = (state: MatchmakingState) =>
+    state.conversation?.consultantResponse ?? "";
+export const selectMetrics = (state: MatchmakingState) => state.metrics;
+export const selectIsLoadingMetrics = (state: MatchmakingState) => state.isLoadingMetrics;
+export const selectSessionHistory = (state: MatchmakingState) => state.sessionHistory;

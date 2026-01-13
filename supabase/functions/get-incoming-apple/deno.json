@@ -1,5 +1,7 @@
 {
   "imports": {
-    "@supabase/functions-js": "jsr:@supabase/functions-js@^2.4.0"
+    "@supabase/functions-js": "jsr:@supabase/functions-js@^2.4.0",
+    "surrealdb": "npm:surrealdb@^1.0.0",
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@^0.32.0"
   }
 }
