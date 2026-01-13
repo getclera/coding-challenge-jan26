@@ -28,6 +28,8 @@ export interface FruitAttributes {
   hasWorm: boolean | null;
   shineFactor: ShineFactor | null;
   hasChemicals: boolean | null;
+  variety?: string;
+  emoji?: string;
 }
 
 export interface NumberRange {

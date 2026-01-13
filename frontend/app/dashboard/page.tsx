@@ -7,7 +7,6 @@ import {
   formatScore,
   formatShineFactor,
   type FruitAttributes,
-  getScoreBgColor,
   getScoreColor,
   type MatchResponse,
 } from "@/lib/api";
@@ -266,79 +265,128 @@ function ChatPanel() {
 }
 
 function AttributeDisplay({attributes}: { attributes: FruitAttributes }) {
+  const items = [
+    {label: "Size", value: attributes.size?.toFixed(1) ?? "?", icon: "📏"},
+    {label: "Weight", value: `${attributes.weight ?? "?"}g`, icon: "⚖️"},
+    {label: "Shine", value: formatShineFactor(attributes.shineFactor), icon: "✨"},
+    {label: "Stem", value: formatBoolean(attributes.hasStem, "Yes", "No"), icon: "🌿"},
+    {label: "Leaf", value: formatBoolean(attributes.hasLeaf, "Yes", "No"), icon: "🍃"},
+    {
+      label: "Worm-free",
+      value: formatBoolean(!attributes.hasWorm, "Yes", "No"),
+      icon: "🐛",
+      highlight: attributes.hasWorm
+    },
+    {
+      label: "Organic",
+      value: formatBoolean(!attributes.hasChemicals, "Yes", "No"),
+      icon: "🚜",
+      highlight: attributes.hasChemicals
+    },
+  ];
+
   return (
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <div>
-          <span className="text-muted">Size:</span>{" "}
-          <span className="font-medium">{attributes.size?.toFixed(1) ?? "?"}</span>
-        </div>
-        <div>
-          <span className="text-muted">Weight:</span>{" "}
-          <span className="font-medium">{attributes.weight ?? "?"}g</span>
-        </div>
-        <div>
-          <span className="text-muted">Shine:</span>{" "}
-          <span className="font-medium">{formatShineFactor(attributes.shineFactor)}</span>
-        </div>
-        <div>
-          <span className="text-muted">Stem:</span>{" "}
-          <span className="font-medium">
-          {formatBoolean(attributes.hasStem, "Yes", "No")}
-        </span>
-        </div>
-        <div>
-          <span className="text-muted">Leaf:</span>{" "}
-          <span className="font-medium">
-          {formatBoolean(attributes.hasLeaf, "Yes", "No")}
-        </span>
-        </div>
-        <div>
-          <span className="text-muted">Worm:</span>{" "}
-          <span className="font-medium">
-          {formatBoolean(attributes.hasWorm, "🐛 Yes", "✓ No")}
-        </span>
-        </div>
-        <div className="col-span-2">
-          <span className="text-muted">Chemicals:</span>{" "}
-          <span className="font-medium">
-          {formatBoolean(attributes.hasChemicals, "Treated", "Organic")}
-        </span>
-        </div>
+      <div
+          className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-zinc-100 py-3 dark:border-zinc-800">
+        {items.map((item) => (
+            <div key={item.label} className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center gap-1.5 text-muted">
+                <span className="w-4 text-center">{item.icon}</span>
+                <span>{item.label}</span>
+              </div>
+              <span className={cn(
+                  "font-semibold",
+                  item.highlight ? "text-red-500 font-bold" : "text-zinc-700 dark:text-zinc-300"
+              )}>
+            {item.value}
+          </span>
+            </div>
+        ))}
       </div>
   );
 }
 
 function MatchCard({match, rank}: { match: MatchResponse; rank: number }) {
   const scoreColor = getScoreColor(match.mutualScore);
-  const scoreBg = getScoreBgColor(match.mutualScore);
+  const hasViolations = match.totalViolations > 0;
 
   return (
-      <div className={cn("rounded-lg border p-4", scoreBg)}>
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-          <span
-              className="flex h-6 w-6 items-center justify-center rounded-full bg-zinc-200 text-xs font-bold dark:bg-zinc-700">
-            {rank}
-          </span>
-            <span className="text-sm font-medium">Match #{rank}</span>
-          </div>
-          <div className={cn("text-lg font-bold", scoreColor)}>
-            {formatScore(match.mutualScore)}
-          </div>
+      <div className={cn(
+          "group relative overflow-hidden rounded-2xl border-2 transition-all duration-300 hover:shadow-lg",
+          hasViolations
+              ? "border-red-100 bg-red-50/20 hover:border-red-200 dark:border-red-900/20 dark:bg-red-900/5 dark:hover:border-red-800/40"
+              : "border-zinc-100 bg-white hover:border-zinc-200 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
+      )}>
+        {/* Rank Badge */}
+        <div
+            className="absolute left-0 top-0 flex h-6 w-8 items-center justify-center rounded-br-xl bg-zinc-900 text-[10px] font-black text-white dark:bg-zinc-100 dark:text-zinc-900">
+          #{rank}
         </div>
 
-        <AttributeDisplay attributes={match.attributes}/>
+        <div className="p-5">
+          {/* Header Area */}
+          <div className="mb-4 flex items-start justify-between">
+            <div className="flex items-center gap-4">
+              <div
+                  className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-50 text-4xl shadow-inner dark:bg-zinc-800/50">
+                {match.attributes.emoji || (match.candidateId.includes('apple') ? '🍎' : '🍊')}
+              </div>
+              <div>
+                <h4 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
+                  {match.attributes.variety || "Unknown Variety"}
+                </h4>
+                <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-[10px] font-mono text-muted uppercase tracking-tighter">
+                  ID: {match.candidateId.split(":")[1]?.slice(0, 8) ?? match.candidateId.slice(0,
+                    8)}
+                </span>
+                </div>
+              </div>
+            </div>
 
-        <div
-            className="mt-3 flex items-center justify-between border-t border-zinc-200 pt-3 text-xs dark:border-zinc-700">
-          <div>
-            <span className="text-muted">Violations:</span>{" "}
-            <span className={match.totalViolations > 0 ? "text-red-500" : "text-green-500"}>
-            {match.totalViolations}
-          </span>
+            <div className="flex flex-col items-end">
+              <div className={cn("text-3xl font-black leading-none", scoreColor)}>
+                {formatScore(match.mutualScore)}
+              </div>
+              <div className="mt-1 text-[9px] font-bold uppercase tracking-widest text-muted">
+                Compatibility
+              </div>
+            </div>
           </div>
-          <div className="text-muted">
-            ID: {match.candidateId.split(":")[1]?.slice(0, 8) ?? match.candidateId.slice(0, 8)}
+
+          {/* Attributes */}
+          <AttributeDisplay attributes={match.attributes}/>
+
+          {/* Violations Status Footer */}
+          <div className={cn(
+              "mt-4 flex items-center justify-between rounded-xl p-3 transition-colors",
+              hasViolations
+                  ? "bg-red-500 text-white shadow-md shadow-red-200 dark:shadow-none"
+                  : "bg-zinc-50 text-zinc-600 dark:bg-zinc-800/50 dark:text-zinc-400"
+          )}>
+            <div className="flex items-center gap-2">
+              <span className="text-base">{hasViolations ? "🚫" : "✨"}</span>
+              <span className={cn(
+                  "text-xs font-bold uppercase tracking-wide",
+                  hasViolations ? "text-white" : "text-zinc-500 dark:text-zinc-400"
+              )}>
+                {hasViolations ? "Dealbreakers Found" : "Perfect match criteria"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={cn(
+                  "text-xl font-black",
+                  hasViolations ? "text-white" : "text-zinc-900 dark:text-zinc-100"
+              )}>
+                {match.totalViolations}
+              </span>
+              <span className={cn(
+                  "text-[9px] font-black uppercase tracking-tighter",
+                  hasViolations ? "text-red-100" : "text-zinc-400"
+              )}>
+                Violations
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -460,21 +508,6 @@ export default function DashboardPage() {
                     className="rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
                 >
                   {isSeeding ? "Clearing..." : "Clear DB"}
-                </button>
-                {conversation && (
-                    <button
-                        onClick={clearConversation}
-                        className="rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                    >
-                      Clear Chat
-                    </button>
-                )}
-                <button
-                    onClick={() => setShowFruitSelector(true)}
-                    disabled={isLoading}
-                    className="btn-primary"
-                >
-                  New Conversation
                 </button>
               </div>
             </div>
@@ -636,9 +669,41 @@ export default function DashboardPage() {
             </div>
           </section>
 
+          {/* Best Match Distribution - Histogram across all sessions */}
+          <section className="mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold">📊 Best Match Score Distribution</h2>
+            </div>
+            <div className="card min-h-[200px]">
+              <h3 className="mb-4 font-medium text-muted text-sm">
+                Distribution of Best Match Scores Across All Sessions
+              </h3>
+              <BestMatchHistogram sessionHistory={sessionHistory}/>
+            </div>
+          </section>
+
           {/* Visualization Section - Two Panel Layout */}
           <section className="mb-8">
-            <h2 className="mb-4 text-lg font-semibold">Matchmaking Conversation</h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold">Matchmaking Conversation</h2>
+              <div className="flex items-center gap-3">
+                {conversation && (
+                    <button
+                        onClick={clearConversation}
+                        className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 transition-colors"
+                    >
+                      Clear Chat
+                    </button>
+                )}
+                <button
+                    onClick={() => setShowFruitSelector(true)}
+                    disabled={isLoading}
+                    className="inline-flex items-center justify-center rounded-lg bg-zinc-900 px-4 py-1.5 text-sm font-medium text-zinc-50 hover:bg-zinc-900/90 disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900 dark:hover:bg-zinc-50/90 transition-colors"
+                >
+                  New Conversation
+                </button>
+              </div>
+            </div>
 
             {!conversation && !isLoading ? (
                 <div className="card flex min-h-[400px] items-center justify-center">
@@ -664,16 +729,6 @@ export default function DashboardPage() {
             )}
           </section>
 
-          {/* Best Match Distribution - Histogram across all sessions */}
-          <section>
-            <h2 className="mb-4 text-lg font-semibold">📊 Best Match Score Distribution</h2>
-            <div className="card min-h-[200px]">
-              <h3 className="mb-4 font-medium text-muted">
-                Distribution of Best Match Scores Across All Sessions
-              </h3>
-              <BestMatchHistogram sessionHistory={sessionHistory}/>
-            </div>
-          </section>
         </main>
       </div>
   );
