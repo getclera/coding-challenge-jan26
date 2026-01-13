@@ -11,9 +11,6 @@ import type {FruitAttributes, FruitPreferences, FruitRecord, ShineFactor,} from 
 // Constants
 // =============================================================================
 
-/** Penalty multiplier for each violation (ensures violators rank below non-violators) */
-const VIOLATION_PENALTY = 0.01;
-
 /** Ordinal mapping for shine factor */
 const SHINE_FACTOR_VALUES: Record<ShineFactor, number> = {
   dull: 0,
@@ -130,7 +127,7 @@ export function calculateBooleanSatisfaction(
   }
 
   // Violation
-  return {satisfaction: 0.0, isViolation: true};
+  return {satisfaction: 0.1, isViolation: true};
 }
 
 /**
@@ -168,7 +165,7 @@ export function calculateRangeSatisfaction(
   // For weight (range ~50-350), we need different scaling
   const satisfaction = Math.exp(-0.5 * Math.pow(distance / 2, 2));
 
-  return {satisfaction, isViolation: false};
+  return {satisfaction, isViolation: true};
 }
 
 /**
@@ -192,7 +189,7 @@ export function calculateShineSatisfaction(
   }
 
   // Violation
-  return {satisfaction: 0.0, isViolation: true};
+  return {satisfaction: 0.1, isViolation: true};
 }
 
 // =============================================================================
@@ -244,7 +241,7 @@ export function calculateMatchScore(
       } else {
         const distance = value < min ? min - value : value - max;
         const satisfaction = Math.exp(-0.5 * Math.pow(distance / 20, 2));
-        satisfactions.weight = {satisfaction, isViolation: false};
+        satisfactions.weight = {satisfaction, isViolation: true};
       }
     } else {
       satisfactions.weight = {satisfaction: 0.5, isViolation: false};
@@ -317,7 +314,7 @@ export function calculateMatchScore(
     }
   }
 
-  // Calculate final score using geometric mean with violation penalty
+  // Calculate final score using geometric mean of satisfactions
   let score: number;
   if (satisfactionValues.length === 0) {
     // No preferences specified - perfect score
@@ -325,10 +322,7 @@ export function calculateMatchScore(
   } else {
     // Geometric mean of satisfactions
     const product = satisfactionValues.reduce((acc, val) => acc * val, 1);
-    const geometricMean = Math.pow(product, 1 / satisfactionValues.length);
-
-    // Apply violation penalty
-    score = geometricMean * Math.pow(VIOLATION_PENALTY, violations);
+    score = Math.pow(product, 1 / satisfactionValues.length);
   }
 
   return {score, violations, satisfactions};
@@ -385,8 +379,13 @@ export function findBestMatches(
       calculateMutualScore(seeker, candidate)
   );
 
-  // Sort by mutual score (descending)
-  results.sort((a, b) => b.mutualScore - a.mutualScore);
+  // Sort by total violations (ascending) then mutual score (descending)
+  results.sort((a, b) => {
+    if (a.totalViolations !== b.totalViolations) {
+      return a.totalViolations - b.totalViolations;
+    }
+    return b.mutualScore - a.mutualScore;
+  });
 
   // Return top K
   return results.slice(0, topK);
