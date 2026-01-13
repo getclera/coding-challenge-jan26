@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect, useMemo, useState} from "react";
-import {type SessionResult, useMatchmakingStore} from "@/lib/store";
+import {type GlobalMetrics, type SessionResult, useMatchmakingStore} from "@/lib/store";
 import {
   formatBoolean,
   formatScore,
@@ -41,28 +41,31 @@ function MetricCard({title, value, icon, description}: MetricCardProps) {
 }
 
 /** Histogram showing distribution of best match scores across all sessions */
-function BestMatchHistogram({sessionHistory}: { sessionHistory: SessionResult[] }) {
+function BestMatchHistogram({metrics}: { metrics: GlobalMetrics | null }) {
   // Define histogram buckets: 0-20%, 20-40%, 40-60%, 60-80%, 80-100%
   const buckets = useMemo(() => {
     const counts = [0, 0, 0, 0, 0];
-    sessionHistory.forEach((session) => {
-      const score = session.bestMatchScore;
-      if (score < 0.2) {
-        counts[0]++;
-      } else if (score < 0.4) {
-        counts[1]++;
-      } else if (score < 0.6) {
-        counts[2]++;
-      } else if (score < 0.8) {
-        counts[3]++;
-      } else {
-        counts[4]++;
-      }
-    });
+    if (metrics?.appleMetrics?.scoreDistribution) {
+      metrics.appleMetrics.scoreDistribution.forEach((count, i) => counts[i] += count);
+    }
+    if (metrics?.orangeMetrics?.scoreDistribution) {
+      metrics.orangeMetrics.scoreDistribution.forEach((count, i) => counts[i] += count);
+    }
     return counts;
-  }, [sessionHistory]);
+  }, [metrics]);
 
+  const totalSessions = useMemo(() => buckets.reduce((a, b) => a + b, 0), [buckets]);
   const maxCount = Math.max(...buckets, 1);
+
+  // Calculate adaptive Y-axis ticks
+  const yTicks = useMemo(() => {
+    if (maxCount <= 5) {
+      return Array.from({length: maxCount + 1}, (_, i) => i).reverse();
+    }
+    const step = Math.ceil(maxCount / 5);
+    return Array.from({length: 6}, (_, i) => i * step).reverse();
+  }, [maxCount]);
+
   const bucketLabels = ["0-20%", "20-40%", "40-60%", "60-80%", "80-100%"];
   const bucketColors = [
     "bg-red-500",
@@ -72,7 +75,7 @@ function BestMatchHistogram({sessionHistory}: { sessionHistory: SessionResult[] 
     "bg-green-500",
   ];
 
-  if (sessionHistory.length === 0) {
+  if (totalSessions === 0) {
     return (
         <div className="flex h-full items-center justify-center text-muted">
           <p className="text-sm">Run matchmaking sessions to see the distribution of best match
@@ -82,33 +85,63 @@ function BestMatchHistogram({sessionHistory}: { sessionHistory: SessionResult[] 
   }
 
   return (
-      <div className="space-y-3">
-        <div className="flex items-end justify-between gap-2 h-32">
-          {buckets.map((count, i) => (
-              <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-xs font-medium">{count}</span>
-                <div
-                    className={cn(
-                        "w-full rounded-t transition-all",
-                        bucketColors[i]
-                    )}
-                    style={{
-                      height: `${(count / maxCount) * 100}%`,
-                      minHeight: count > 0 ? "4px" : "0"
-                    }}
-                />
+      <div className="flex flex-col space-y-4">
+        <div className="flex items-start gap-4">
+          {/* Y-Axis labels */}
+          <div className="flex h-40 flex-col justify-between pb-6 text-[10px] font-mono text-muted">
+            {yTicks.map(tick => (
+                <span key={tick} className="flex h-0 items-center justify-end pr-1">
+                  {tick}
+                </span>
+            ))}
+          </div>
+
+          <div className="flex-1 space-y-3">
+            {/* Histogram area */}
+            <div
+                className="relative flex h-40 items-end justify-between gap-2 border-b border-zinc-100 dark:border-zinc-800">
+              {/* Grid lines */}
+              <div className="absolute inset-0 flex flex-col justify-between">
+                {yTicks.map(tick => (
+                    <div key={tick}
+                         className="w-full border-t border-zinc-100/50 dark:border-zinc-800/50"/>
+                ))}
               </div>
-          ))}
-        </div>
-        <div className="flex justify-between gap-2">
-          {bucketLabels.map((label, i) => (
-              <div key={i} className="flex-1 text-center text-xs text-muted">
-                {label}
-              </div>
-          ))}
+
+              {buckets.map((count, i) => (
+                  <div key={i}
+                       className="group relative z-10 flex flex-1 flex-col items-center justify-end h-full">
+                    {/* Tooltip-like count on hover */}
+                    <span
+                        className="mb-1 text-[10px] font-bold opacity-0 transition-opacity group-hover:opacity-100">
+                      {count}
+                    </span>
+                    <div
+                        className={cn(
+                            "w-full rounded-t-sm shadow-sm transition-all duration-500",
+                            bucketColors[i]
+                        )}
+                        style={{
+                          height: `${(count / Math.max(...yTicks, 1)) * 100}%`,
+                          minHeight: count > 0 ? "4px" : "0"
+                        }}
+                    />
+                  </div>
+              ))}
+            </div>
+
+            {/* X-Axis labels */}
+            <div className="flex justify-between gap-2">
+              {bucketLabels.map((label, i) => (
+                  <div key={i} className="flex-1 text-center text-[10px] text-muted">
+                    {label}
+                  </div>
+              ))}
+            </div>
+          </div>
         </div>
         <div className="text-center text-xs text-muted">
-          Total sessions: {sessionHistory.length}
+          Total sessions: {totalSessions}
         </div>
       </div>
   );
@@ -678,7 +711,7 @@ export default function DashboardPage() {
               <h3 className="mb-4 font-medium text-muted text-sm">
                 Distribution of Best Match Scores Across All Sessions
               </h3>
-              <BestMatchHistogram sessionHistory={sessionHistory}/>
+              <BestMatchHistogram metrics={metrics}/>
             </div>
           </section>
 

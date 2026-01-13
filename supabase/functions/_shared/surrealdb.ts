@@ -144,6 +144,9 @@ export interface MetricsRecord {
   sum_squared_scores: number;
   sum_response_time_ms: number;
   violation_buckets: [number, number, number, number]; // 0, 1, 2, 3+ violations
+  score_distribution: [number, number, number, number, number]; // 0-20, 20-40, 40-60, 60-80,
+                                                                // 80-100%
+  max_score: number;
 }
 
 // =============================================================================
@@ -250,6 +253,8 @@ export async function getMetrics(
     sum_squared_scores: 0,
     sum_response_time_ms: 0,
     violation_buckets: [0, 0, 0, 0],
+    score_distribution: [0, 0, 0, 0, 0],
+    max_score: 0,
   };
 
   const created = await db.create(id, initialMetrics);
@@ -282,12 +287,33 @@ export async function updateMetrics(
   const bucketIndex = Math.min(violations, 3);
   newViolationBuckets[bucketIndex]++;
 
+  // Update score distribution
+  const newScoreDistribution: [number, number, number, number, number] = [...current.score_distribution];
+  let scoreIndex = 0;
+  if (score >= 0.8) {
+    scoreIndex = 4;
+  } else if (score >= 0.6) {
+    scoreIndex = 3;
+  } else if (score >= 0.4) {
+    scoreIndex = 2;
+  } else if (score >= 0.2) {
+    scoreIndex = 1;
+  } else {
+    scoreIndex = 0;
+  }
+  newScoreDistribution[scoreIndex]++;
+
+  // Update max score
+  const newMaxScore = Math.max(current.max_score, score);
+
   await db.merge(id, {
     total_matches: newTotalMatches,
     sum_scores: newSumScores,
     sum_squared_scores: newSumSquaredScores,
     sum_response_time_ms: newSumResponseTime,
     violation_buckets: newViolationBuckets,
+    score_distribution: newScoreDistribution,
+    max_score: newMaxScore,
   });
 }
 

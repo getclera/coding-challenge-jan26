@@ -123,6 +123,23 @@ export const useMatchmakingStore = create<MatchmakingState>()(
                     isLoading: false,
                     isStreaming: true,
                   });
+
+                  // Optimistically update session history for immediate UI feedback
+                  const bestMatchScore = data.matches[0]?.mutualScore ?? 0;
+                  const sessionResult: SessionResult = {
+                    fruitType: data.fruit.type,
+                    bestMatchScore,
+                    responseTimeMs: 0, // Will be updated in onDone
+                    timestamp: Date.now(),
+                  };
+
+                  set({
+                    sessionHistory: [...get().sessionHistory, sessionResult],
+                  });
+
+                  // Update global metrics from database (backend updated them before sending fruit
+                  // event)
+                  get().fetchMetrics();
                 },
                 onConsultantChunk: (chunk) => {
                   // Append chunk to consultant response
@@ -140,23 +157,23 @@ export const useMatchmakingStore = create<MatchmakingState>()(
                   // Update response time and mark streaming as complete
                   const currentConversation = get().conversation;
                   if (currentConversation) {
-                    // Record session result for histogram tracking
-                    const bestMatchScore = currentConversation.matches[0]?.mutualScore ?? 0;
-                    const sessionResult: SessionResult = {
-                      fruitType: currentConversation.fruit.type,
-                      bestMatchScore,
-                      responseTimeMs,
-                      timestamp: Date.now(),
-                    };
-
                     set({
                       conversation: {
                         ...currentConversation,
                         responseTimeMs,
                       },
-                      sessionHistory: [...get().sessionHistory, sessionResult],
                       isStreaming: false,
                     });
+
+                    // Update the last session history entry with actual response time
+                    const history = [...get().sessionHistory];
+                    if (history.length > 0) {
+                      history[history.length - 1].responseTimeMs = responseTimeMs;
+                      set({sessionHistory: history});
+                    }
+
+                    // Final metrics refresh
+                    get().fetchMetrics();
                   }
                 },
                 onError: (error) => {

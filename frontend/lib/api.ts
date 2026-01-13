@@ -90,6 +90,8 @@ export interface FruitMetrics {
   scoreStdDev: number;
   averageResponseTimeMs: number;
   violationBuckets: [number, number, number, number];
+  scoreDistribution: [number, number, number, number, number];
+  maxScore: number;
 }
 
 export interface MetricsResponse {

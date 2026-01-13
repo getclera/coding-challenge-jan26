@@ -32,6 +32,8 @@ interface MetricsResponse {
       scoreStdDev: number;
       averageResponseTimeMs: number;
       violationBuckets: [number, number, number, number];
+      scoreDistribution: [number, number, number, number, number];
+      maxScore: number;
     } | null;
     orangeMetrics: {
       totalMatches: number;
@@ -39,6 +41,8 @@ interface MetricsResponse {
       scoreStdDev: number;
       averageResponseTimeMs: number;
       violationBuckets: [number, number, number, number];
+      scoreDistribution: [number, number, number, number, number];
+      maxScore: number;
     } | null;
   };
 }
@@ -52,6 +56,8 @@ function calculateDerivedStats(metrics: {
   sum_squared_scores: number;
   sum_response_time_ms: number;
   violation_buckets: [number, number, number, number];
+  score_distribution: [number, number, number, number, number];
+  max_score: number;
 }) {
   const n = metrics.total_matches;
 
@@ -62,6 +68,8 @@ function calculateDerivedStats(metrics: {
       scoreStdDev: 0,
       averageResponseTimeMs: 0,
       violationBuckets: metrics.violation_buckets,
+      scoreDistribution: metrics.score_distribution,
+      maxScore: 0,
     };
   }
 
@@ -76,6 +84,8 @@ function calculateDerivedStats(metrics: {
     scoreStdDev,
     averageResponseTimeMs,
     violationBuckets: metrics.violation_buckets,
+    scoreDistribution: metrics.score_distribution,
+    maxScore: metrics.max_score,
   };
 }
 

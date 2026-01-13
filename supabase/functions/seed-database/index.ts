@@ -576,6 +576,8 @@ Deno.serve(async (req) => {
         sum_squared_scores: 0,
         sum_response_time_ms: 0,
         violation_buckets: [0, 0, 0, 0],
+        score_distribution: [0, 0, 0, 0, 0],
+        max_score: 0,
       };
 
       await db.create("metrics:apples", initialMetrics);

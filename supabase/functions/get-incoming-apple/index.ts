@@ -131,6 +131,17 @@ Deno.serve(async (req) => {
         const bestMatches = findBestMatches(seekerRecord, oranges, TOP_K_MATCHES);
         console.log(`Found ${bestMatches.length} best matches`);
 
+        // Update metrics immediately after matching (Step 7 moved up for real-time updates)
+        const calculationTimeMs = Date.now() - startTime;
+        const topMatchScore = bestMatches.length > 0 ? bestMatches[0].mutualScore : 0;
+        const topMatchViolations = bestMatches.length > 0 ? bestMatches[0].totalViolations : 0;
+
+        try {
+          await updateMetrics("apples", topMatchScore, calculationTimeMs, topMatchViolations);
+        } catch (metricsError) {
+          console.error("Failed to update metrics:", metricsError);
+        }
+
         // Save matches to database
         for (const match of bestMatches) {
           await createMatch({
@@ -191,21 +202,11 @@ Deno.serve(async (req) => {
           sendEvent("consultant_chunk", {chunk: fullConsultantResponse});
         }
 
-        // Step 7: Update metrics
-        const responseTimeMs = Date.now() - startTime;
-        const topMatchScore = bestMatches.length > 0 ? bestMatches[0].mutualScore : 0;
-        const topMatchViolations = bestMatches.length > 0 ? bestMatches[0].totalViolations : 0;
-
-        try {
-          await updateMetrics("apples", topMatchScore, responseTimeMs, topMatchViolations);
-        } catch (metricsError) {
-          console.error("Failed to update metrics:", metricsError);
-        }
-
         await closeDb();
 
         // Send completion event
-        sendEvent("done", {responseTimeMs});
+        const totalResponseTimeMs = Date.now() - startTime;
+        sendEvent("done", {responseTimeMs: totalResponseTimeMs});
         controller.close();
 
       } catch (error) {
