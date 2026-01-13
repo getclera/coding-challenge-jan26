@@ -1,0 +1,15 @@
+###
+# curl http://127.0.0.1:54321/functions/v1/get-incoming-apple -H "Content-Type: application/json" -d '{}'
+POST http://127.0.0.1:54321/functions/v1/get-incoming-apple
+Content-Type: application/json
+
+{}
+
+###
+# curl http://127.0.0.1:54321/functions/v1/get-incoming-orange -H "Content-Type: application/json" -d '{}'
+POST http://127.0.0.1:54321/functions/v1/get-incoming-orange
+Content-Type: application/json
+
+{}
+
+###
