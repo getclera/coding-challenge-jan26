@@ -519,8 +519,7 @@ Deno.serve(async (req) => {
       await db.query("DELETE apple");
       await db.query("DELETE orange");
       await db.query("DELETE match");
-      await db.query("DELETE metrics:apples");
-      await db.query("DELETE metrics:oranges");
+      await db.query("DELETE metrics");
 
       await closeDb();
 

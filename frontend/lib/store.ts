@@ -34,6 +34,14 @@ export interface GlobalMetrics {
   orangeMetrics: FruitMetrics | null;
 }
 
+/** Session result for tracking best matches across sessions (in-memory only) */
+export interface SessionResult {
+  fruitType: "apple" | "orange";
+  bestMatchScore: number;
+  responseTimeMs: number;
+  timestamp: number;
+}
+
 // =============================================================================
 // Store State
 // =============================================================================
@@ -41,6 +49,9 @@ export interface GlobalMetrics {
 interface MatchmakingState {
   // Current conversation
   conversation: ConversationState | null;
+
+  // Session history (in-memory, tracks best matches across sessions)
+  sessionHistory: SessionResult[];
 
   // Global metrics
   metrics: GlobalMetrics | null;
@@ -63,6 +74,7 @@ interface MatchmakingState {
   fetchMetrics: () => Promise<void>;
   setError: (error: string | null) => void;
   reset: () => void;
+  clearSessionHistory: () => void;
 }
 
 // =============================================================================
@@ -71,6 +83,7 @@ interface MatchmakingState {
 
 const initialState = {
   conversation: null,
+  sessionHistory: [] as SessionResult[],
   metrics: null,
   isLoadingMetrics: false,
   isLoading: false,
@@ -127,11 +140,21 @@ export const useMatchmakingStore = create<MatchmakingState>()(
                   // Update response time and mark streaming as complete
                   const currentConversation = get().conversation;
                   if (currentConversation) {
+                    // Record session result for histogram tracking
+                    const bestMatchScore = currentConversation.matches[0]?.mutualScore ?? 0;
+                    const sessionResult: SessionResult = {
+                      fruitType: currentConversation.fruit.type,
+                      bestMatchScore,
+                      responseTimeMs,
+                      timestamp: Date.now(),
+                    };
+
                     set({
                       conversation: {
                         ...currentConversation,
                         responseTimeMs,
                       },
+                      sessionHistory: [...get().sessionHistory, sessionResult],
                       isStreaming: false,
                     });
                   }
@@ -191,6 +214,7 @@ export const useMatchmakingStore = create<MatchmakingState>()(
                 seedError: null,
                 conversation: null,
                 metrics: null,
+                sessionHistory: [],
               });
             } catch (error) {
               set({
@@ -223,6 +247,8 @@ export const useMatchmakingStore = create<MatchmakingState>()(
           setError: (error) => set({error}),
 
           reset: () => set(initialState),
+
+          clearSessionHistory: () => set({sessionHistory: []}),
         }),
         {name: "MatchmakingStore"}
     )
@@ -246,3 +272,4 @@ export const selectConsultantResponse = (state: MatchmakingState) =>
     state.conversation?.consultantResponse ?? "";
 export const selectMetrics = (state: MatchmakingState) => state.metrics;
 export const selectIsLoadingMetrics = (state: MatchmakingState) => state.isLoadingMetrics;
+export const selectSessionHistory = (state: MatchmakingState) => state.sessionHistory;

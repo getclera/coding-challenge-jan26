@@ -1,7 +1,7 @@
 "use client";
 
-import {useEffect, useState} from "react";
-import {useMatchmakingStore} from "@/lib/store";
+import {useEffect, useMemo, useState} from "react";
+import {type SessionResult, useMatchmakingStore} from "@/lib/store";
 import {
   formatBoolean,
   formatScore,
@@ -39,6 +39,116 @@ function MetricCard({title, value, icon, description}: MetricCardProps) {
         </div>
       </div>
   );
+}
+
+/** Histogram showing distribution of best match scores across all sessions */
+function BestMatchHistogram({sessionHistory}: { sessionHistory: SessionResult[] }) {
+  // Define histogram buckets: 0-20%, 20-40%, 40-60%, 60-80%, 80-100%
+  const buckets = useMemo(() => {
+    const counts = [0, 0, 0, 0, 0];
+    sessionHistory.forEach((session) => {
+      const score = session.bestMatchScore;
+      if (score < 0.2) {
+        counts[0]++;
+      } else if (score < 0.4) {
+        counts[1]++;
+      } else if (score < 0.6) {
+        counts[2]++;
+      } else if (score < 0.8) {
+        counts[3]++;
+      } else {
+        counts[4]++;
+      }
+    });
+    return counts;
+  }, [sessionHistory]);
+
+  const maxCount = Math.max(...buckets, 1);
+  const bucketLabels = ["0-20%", "20-40%", "40-60%", "60-80%", "80-100%"];
+  const bucketColors = [
+    "bg-red-500",
+    "bg-orange-500",
+    "bg-yellow-500",
+    "bg-lime-500",
+    "bg-green-500",
+  ];
+
+  if (sessionHistory.length === 0) {
+    return (
+        <div className="flex h-full items-center justify-center text-muted">
+          <p className="text-sm">Run matchmaking sessions to see the distribution of best match
+            scores</p>
+        </div>
+    );
+  }
+
+  return (
+      <div className="space-y-3">
+        <div className="flex items-end justify-between gap-2 h-32">
+          {buckets.map((count, i) => (
+              <div key={i} className="flex flex-1 flex-col items-center gap-1">
+                <span className="text-xs font-medium">{count}</span>
+                <div
+                    className={cn(
+                        "w-full rounded-t transition-all",
+                        bucketColors[i]
+                    )}
+                    style={{
+                      height: `${(count / maxCount) * 100}%`,
+                      minHeight: count > 0 ? "4px" : "0"
+                    }}
+                />
+              </div>
+          ))}
+        </div>
+        <div className="flex justify-between gap-2">
+          {bucketLabels.map((label, i) => (
+              <div key={i} className="flex-1 text-center text-xs text-muted">
+                {label}
+              </div>
+          ))}
+        </div>
+        <div className="text-center text-xs text-muted">
+          Total sessions: {sessionHistory.length}
+        </div>
+      </div>
+  );
+}
+
+/** Computed metrics from session history */
+function useSessionMetrics(sessionHistory: SessionResult[]) {
+  return useMemo(() => {
+    if (sessionHistory.length === 0) {
+      return {
+        totalSessions: 0,
+        avgBestMatch: 0,
+        successRate: 0,
+        avgResponseTime: 0,
+        bestEver: 0,
+        appleSessionCount: 0,
+        orangeSessionCount: 0,
+      };
+    }
+
+    const scores = sessionHistory.map((s) => s.bestMatchScore);
+    const avgBestMatch = scores.reduce((a, b) => a + b, 0) / scores.length;
+    const successRate = scores.filter((s) => s >= 0.8).length / scores.length;
+    const avgResponseTime = sessionHistory.reduce((a, s) => a + s.responseTimeMs, 0)
+        / sessionHistory.length;
+    const bestEver = Math.max(...scores);
+    const appleSessionCount = sessionHistory.filter((s) => s.fruitType === "apple").length;
+    const orangeSessionCount = sessionHistory.filter((s) => s.fruitType === "orange").length;
+
+    return {
+      totalSessions: sessionHistory.length,
+      avgBestMatch,
+      successRate,
+      avgResponseTime,
+      bestEver,
+      appleSessionCount,
+      orangeSessionCount,
+    };
+  }, [sessionHistory]);
 }
 
 function LoadingSpinner() {
@@ -288,10 +398,16 @@ export default function DashboardPage() {
   const isSeeding = useMatchmakingStore((state) => state.isSeeding);
   const seedError = useMatchmakingStore((state) => state.seedError);
   const metrics = useMatchmakingStore((state) => state.metrics);
+  const sessionHistory = useMatchmakingStore((state) => state.sessionHistory);
   const startNewConversation = useMatchmakingStore((state) => state.startNewConversation);
   const clearConversation = useMatchmakingStore((state) => state.clearConversation);
   const seedDatabase = useMatchmakingStore((state) => state.seedDatabase);
+  const clearDatabase = useMatchmakingStore((state) => state.clearDatabase);
   const fetchMetrics = useMatchmakingStore((state) => state.fetchMetrics);
+  const clearSessionHistory = useMatchmakingStore((state) => state.clearSessionHistory);
+
+  // Compute session metrics from history
+  const sessionMetrics = useSessionMetrics(sessionHistory);
 
   // Fetch metrics on mount and after seeding
   useEffect(() => {
@@ -307,6 +423,11 @@ export default function DashboardPage() {
 
   const handleSeedDatabase = async () => {
     await seedDatabase();
+    await fetchMetrics();
+  };
+
+  const handleClearDatabase = async () => {
+    await clearDatabase();
     await fetchMetrics();
   };
 
@@ -333,12 +454,19 @@ export default function DashboardPage() {
                 >
                   {isSeeding ? "Seeding..." : "Seed DB"}
                 </button>
+                <button
+                    onClick={handleClearDatabase}
+                    disabled={isSeeding}
+                    className="rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  {isSeeding ? "Clearing..." : "Clear DB"}
+                </button>
                 {conversation && (
                     <button
                         onClick={clearConversation}
                         className="rounded-lg border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
                     >
-                      Clear
+                      Clear Chat
                     </button>
                 )}
                 <button
@@ -382,6 +510,65 @@ export default function DashboardPage() {
                 </div>
               </div>
           )}
+
+          {/* Algorithm Performance - Aggregated Expert Metrics */}
+          <section className="mb-8">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold">🏆 Algorithm Performance</h2>
+              {sessionHistory.length > 0 && (
+                  <button
+                      onClick={clearSessionHistory}
+                      className="text-xs text-muted hover:text-zinc-900 dark:hover:text-zinc-100"
+                  >
+                    Clear Session History
+                  </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-6">
+              <MetricCard
+                  title="Sessions Run"
+                  value={sessionMetrics.totalSessions}
+                  icon="🔄"
+                  description="Total matchmaking sessions"
+              />
+              <MetricCard
+                  title="Success Rate"
+                  value={sessionMetrics.totalSessions > 0 ? formatScore(sessionMetrics.successRate)
+                      : "—"}
+                  icon="✅"
+                  description="Matches ≥80% score"
+              />
+              <MetricCard
+                  title="Avg Best Match"
+                  value={sessionMetrics.totalSessions > 0 ? formatScore(sessionMetrics.avgBestMatch)
+                      : "—"}
+                  icon="💯"
+                  description="Mean top match score"
+              />
+              <MetricCard
+                  title="Best Ever"
+                  value={sessionMetrics.totalSessions > 0 ? formatScore(sessionMetrics.bestEver)
+                      : "—"}
+                  icon="🏅"
+                  description="Highest match achieved"
+              />
+              <MetricCard
+                  title="Avg Response"
+                  value={sessionMetrics.totalSessions > 0 ? `${Math.round(
+                      sessionMetrics.avgResponseTime)}ms` : "—"}
+                  icon="⚡"
+                  description="Mean processing time"
+              />
+              <MetricCard
+                  title="🍎 / 🍊 Split"
+                  value={sessionMetrics.totalSessions > 0
+                      ? `${sessionMetrics.appleSessionCount} / ${sessionMetrics.orangeSessionCount}`
+                      : "—"}
+                  icon="📊"
+                  description="Sessions by fruit type"
+              />
+            </div>
+          </section>
 
           {/* Global Metrics Section */}
           <section className="mb-8">
@@ -477,79 +664,14 @@ export default function DashboardPage() {
             )}
           </section>
 
-          {/* Analytics Section */}
+          {/* Best Match Distribution - Histogram across all sessions */}
           <section>
-            <h2 className="mb-4 text-lg font-semibold">Match Quality Analysis</h2>
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="card min-h-[200px]">
-                <h3 className="mb-4 font-medium text-muted">Score Distribution</h3>
-                {conversation?.matches.length ? (
-                    <div className="space-y-2">
-                      {conversation.matches.map((match, i) => (
-                          <div key={match.candidateId} className="flex items-center gap-3">
-                            <span className="w-16 text-sm text-muted">Match {i + 1}</span>
-                            <div className="flex-1">
-                              <div
-                                  className="h-4 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
-                                <div
-                                    className={cn(
-                                        "h-full rounded-full transition-all",
-                                        match.mutualScore >= 0.8
-                                            ? "bg-green-500"
-                                            : match.mutualScore >= 0.5
-                                                ? "bg-yellow-500"
-                                                : "bg-red-500"
-                                    )}
-                                    style={{width: `${match.mutualScore * 100}%`}}
-                                />
-                              </div>
-                            </div>
-                            <span className="w-16 text-right text-sm font-medium">
-                        {formatScore(match.mutualScore)}
-                      </span>
-                          </div>
-                      ))}
-                    </div>
-                ) : (
-                    <div className="flex h-full items-center justify-center text-muted">
-                      <p className="text-sm">Start a conversation to see score distribution</p>
-                    </div>
-                )}
-              </div>
-              <div className="card min-h-[200px]">
-                <h3 className="mb-4 font-medium text-muted">Violation Summary</h3>
-                {conversation?.matches.length ? (
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4 text-center">
-                        <div className="rounded-lg bg-green-100 p-4 dark:bg-green-900/30">
-                          <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                            {conversation.matches.filter((m) => m.totalViolations === 0).length}
-                          </p>
-                          <p className="text-sm text-muted">Perfect Matches</p>
-                        </div>
-                        <div className="rounded-lg bg-yellow-100 p-4 dark:bg-yellow-900/30">
-                          <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-                            {conversation.matches.filter((m) => m.totalViolations > 0).length}
-                          </p>
-                          <p className="text-sm text-muted">With Violations</p>
-                        </div>
-                      </div>
-                      <div className="text-center text-sm text-muted">
-                        Average violations per match:{" "}
-                        <span className="font-medium">
-                      {(
-                          conversation.matches.reduce((sum, m) => sum + m.totalViolations, 0) /
-                          conversation.matches.length
-                      ).toFixed(1)}
-                    </span>
-                      </div>
-                    </div>
-                ) : (
-                    <div className="flex h-full items-center justify-center text-muted">
-                      <p className="text-sm">Start a conversation to see violation summary</p>
-                    </div>
-                )}
-              </div>
+            <h2 className="mb-4 text-lg font-semibold">📊 Best Match Score Distribution</h2>
+            <div className="card min-h-[200px]">
+              <h3 className="mb-4 font-medium text-muted">
+                Distribution of Best Match Scores Across All Sessions
+              </h3>
+              <BestMatchHistogram sessionHistory={sessionHistory}/>
             </div>
           </section>
         </main>
