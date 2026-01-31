@@ -1,3 +1,40 @@
+Hey Julian & Daniel,
+
+das ist mein Versuch der Apple-Oranges coding challenge. Hier kurze infos was beim Ausführen beachtet werden muss:
+
+- ⚠️ In `.env.local` muss OpenAI API key gesetzt werden
+- Einige Skripte müssen zur initialisierung ausgeführt werden
+- An edge functions muss `.env.local` übergeben werden
+
+Am besten meinen Guide unten befolgen!
+Die Challenge hat Spaß gemacht und bis Dienstag :D
+
+### Setup
+
+**Terminal 1** — SurrealDB:
+```bash
+surreal start --user root --pass root memory
+```
+
+**Terminal 2** — Supabase + Edge Functions:
+```bash
+npx supabase start
+# Add your OPENAI_API_KEY to supabase/.env.local
+./scripts/apply-schema.sh
+./scripts/serve-functions.sh  # stays running
+```
+
+**Terminal 3** — Seed data + Frontend:
+```bash
+./scripts/add-soft-criteria-algorithm.sh
+./scripts/add-seed-fruits.sh
+cd frontend && pnpm install && pnpm dev  # stays running
+```
+
+---
+
+*What follows is the initial readme*
+
 # Coding Challenge - Matchmaking System
 
 ## Introduction
