@@ -47,3 +47,8 @@ coverage/
 *.log
 .vercel
 
+# Personal notes
+ALGORITHM_DESIGN.md
+FRONTEND_DESIGN.md
+algo.md
+

@@ -1,7 +1,9 @@
 {
   "imports": {
     "@supabase/functions-js": "jsr:@supabase/functions-js@^2.4.0",
-    "std/assert": "https://deno.land/std@0.208.0/assert/mod.ts"
+    "std/assert": "https://deno.land/std@0.208.0/assert/mod.ts",
+    "surrealdb": "npm:surrealdb@^1.0.0",
+    "openai": "npm:openai@^4.0.0"
   }
 }
 
