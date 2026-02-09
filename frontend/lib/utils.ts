@@ -1,4 +1,5 @@
 import { Effect, pipe, Schedule, Duration } from "effect";
+import { API_CONFIG } from "./constants";
 
 // =============================================================================
 // UTILITY FUNCTIONS
@@ -119,9 +120,9 @@ export const fetchJson = <T>(
 export const fetchJsonWithRetry = <T>(
   url: string,
   options?: RequestInit,
-  maxRetries = 3
+  maxRetries = API_CONFIG.DEFAULT_MAX_RETRIES
 ): Effect.Effect<T, FetchError | ApiError> => {
-  const schedule = Schedule.exponential("100 millis").pipe(
+  const schedule = Schedule.exponential(API_CONFIG.RETRY_BASE_INTERVAL).pipe(
     Schedule.compose(Schedule.recurs(maxRetries))
   );
   return Effect.retry(fetchJson<T>(url, options), schedule);
@@ -133,7 +134,7 @@ export const fetchJsonWithRetry = <T>(
 export const fetchJsonWithTimeout = <T>(
   url: string,
   options?: RequestInit,
-  timeoutMs = 5000
+  timeoutMs = API_CONFIG.DEFAULT_TIMEOUT_MS
 ): Effect.Effect<T, FetchError | ApiError> =>
   pipe(
     fetchJson<T>(url, options),
