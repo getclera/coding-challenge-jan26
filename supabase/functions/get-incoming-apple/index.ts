@@ -1,6 +1,10 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { generateApple, communicateAttributes, communicatePreferences } from "../_shared/generateFruit.ts";
+import { storeFruit, getAllFruits, storeMatches, type MatchInput } from "../_shared/surrealdb.ts";
+import { findMatches } from "../_shared/matching.ts";
+import { generateMatchSummary, generateMatchNotifications } from "../_shared/llm.ts";
+import { type AdminConfig, DEFAULT_ADMIN_CONFIG, validateConfig } from "../_shared/config.ts";
 
 /**
  * Get Incoming Apple Edge Function
@@ -27,6 +31,18 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Parse and validate optional config from request body
+    let config: Partial<AdminConfig> = {};
+    try {
+      const body = await req.json();
+      if (body.config && typeof body.config === "object") {
+        config = validateConfig(body.config);
+      }
+    } catch {
+      // No body or invalid JSON — use defaults
+    }
+    const resolved = { ...DEFAULT_ADMIN_CONFIG, ...config };
+
     // Step 1: Generate a new apple instance
     const apple = generateApple();
 
@@ -36,18 +52,81 @@ Deno.serve(async (req) => {
     const applePrefs = communicatePreferences(apple);
 
     // Step 3: Store the new apple in SurrealDB
-    // TODO: Implement apple storage logic
+    const storedApple = await storeFruit(apple);
+    console.log(`Stored apple with ID: ${storedApple.id}`);
 
     // Step 4: Match the new apple to existing oranges
-    // TODO: Implement apple matching logic
+    const oranges = await getAllFruits("orange");
+    const matchResult = findMatches(storedApple, oranges, resolved);
+    console.log(`Found ${matchResult.matches.length} matches from ${matchResult.totalCandidates} oranges (config: limit=${resolved.limit}, minScore=${resolved.minScore}, minConf=${resolved.minConfidence})`);
 
-    // Step 5: Communicate matching results via LLM
-    // TODO: Implement matching results communication logic
+    // Step 5: Store matches in the graph database
+    const matchInputs: MatchInput[] = matchResult.matches.map(m => ({
+      appleId: storedApple.id,
+      orangeId: m.fruit.id,
+      appleToOrangeScore: m.searcherToCandidate.score,  // apple's preferences vs orange's attributes
+      orangeToAppleScore: m.candidateToSearcher.score,  // orange's preferences vs apple's attributes
+      mutualScore: m.mutualScore,
+      confidence: m.confidence,
+    }));
+    
+    const storedMatches = await storeMatches(matchInputs);
+    console.log(`Stored ${storedMatches.length} matches in graph database`);
 
-    return new Response(JSON.stringify({ message: "Apple received" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
+    // Step 6: Communicate matching results via LLM
+    const [llmSummary, matchNotifications] = await Promise.all([
+      generateMatchSummary(
+        "apple",
+        storedApple.attributes,
+        storedApple.preferences,
+        matchResult.matches,
+        resolved.llmTemperature,
+        resolved.llmModel,
+      ),
+      generateMatchNotifications(
+        "apple",
+        storedApple.attributes,
+        matchResult.matches,
+        resolved.llmTemperature,
+        resolved.llmModel,
+      ),
+    ]);
+    console.log(`LLM summary generated, ${matchNotifications.length} match notifications generated`);
+
+    return new Response(
+      JSON.stringify({
+        message: "Apple received, stored, and matched",
+        apple: {
+          id: storedApple.id,
+          attributes: storedApple.attributes,
+          preferences: storedApple.preferences,
+          communication: {
+            attributes: appleAttrs,
+            preferences: applePrefs,
+          },
+        },
+        config: resolved,
+        matching: {
+          totalCandidates: matchResult.totalCandidates,
+          llmSummary,
+          matchNotifications,
+          topMatches: matchResult.matches.map(m => ({
+            id: m.fruit.id,
+            attributes: m.fruit.attributes,
+            mutualScore: m.mutualScore,
+            confidence: m.confidence,
+            scores: {
+              appleToOrange: m.searcherToCandidate.score,
+              orangeToApple: m.candidateToSearcher.score,
+            },
+          })),
+        },
+      }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      }
+    );
   } catch (error) {
     console.error("Error processing incoming apple:", error);
     return new Response(

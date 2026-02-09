@@ -1,5 +1,14 @@
 import { Suspense } from "react";
 import { getDashboardData } from "./loader";
+import { ConversationPanel } from "./ConversationPanel";
+import { ControlPanel } from "./ControlPanel";
+import { MatchQualityChart } from "./charts/MatchQualityChart";
+import { UnmatchedChart } from "./charts/UnmatchedChart";
+import { PreferencePopularityChart } from "./charts/PreferencePopularityChart";
+import { ScoreBalanceChart } from "./charts/ScoreBalanceChart";
+import { ConfidenceChart } from "./charts/ConfidenceChart";
+import { SupplyDemandChart } from "./charts/SupplyDemandChart";
+import { SCORE_THRESHOLDS } from "@/lib/constants";
 
 // =============================================================================
 // ⚠️  DISCLAIMER
@@ -67,6 +76,194 @@ async function DashboardContent() {
   );
 }
 
+async function RecentMatchesContent() {
+  const data = await getDashboardData();
+  const matches = data.recentMatches;
+
+  if (matches.length === 0) {
+    return (
+      <tr>
+        <td colSpan={5} className="px-4 py-8 text-center text-sm text-muted">
+          No matches yet. Start a new conversation to create your first pear! 🍐
+        </td>
+      </tr>
+    );
+  }
+
+  return (
+    <>
+      {matches.map((match) => (
+        <tr
+          key={match.id}
+          className="border-b border-zinc-100 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+        >
+          <td className="px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span>🍎</span>
+              <span className="text-xs font-mono text-muted">
+                {match.in.replace("apple:", "")}
+              </span>
+            </div>
+          </td>
+          <td className="px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span>🍊</span>
+              <span className="text-xs font-mono text-muted">
+                {match.out.replace("orange:", "")}
+              </span>
+            </div>
+          </td>
+          <td className="px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span
+                className={`font-semibold ${
+                  match.mutual_score >= SCORE_THRESHOLDS.HIGH
+                    ? "text-green-600 dark:text-green-400"
+                    : match.mutual_score >= SCORE_THRESHOLDS.MEDIUM
+                      ? "text-yellow-600 dark:text-yellow-400"
+                      : "text-red-600 dark:text-red-400"
+                }`}
+              >
+                {match.mutual_score}%
+              </span>
+              <div className="h-2 w-16 rounded-full bg-zinc-200 dark:bg-zinc-700">
+                <div
+                  className={`h-full rounded-full ${
+                    match.mutual_score >= SCORE_THRESHOLDS.HIGH
+                      ? "bg-green-500"
+                      : match.mutual_score >= SCORE_THRESHOLDS.MEDIUM
+                        ? "bg-yellow-500"
+                        : "bg-red-500"
+                  }`}
+                  style={{ width: `${match.mutual_score}%` }}
+                />
+              </div>
+            </div>
+          </td>
+          <td className="px-4 py-3">
+            <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400">
+              Matched
+            </span>
+          </td>
+          <td className="px-4 py-3 text-sm text-muted">
+            {new Date(match.created_at).toLocaleString()}
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
+async function MatchQualityContent() {
+  const data = await getDashboardData();
+  return (
+    <div className="card min-h-[300px]">
+      <h3 className="mb-4 font-medium">Match Quality Distribution</h3>
+      <MatchQualityChart matchScores={data.matchScores} />
+    </div>
+  );
+}
+
+async function UnmatchedContent() {
+  const data = await getDashboardData();
+  return (
+    <div className="card min-h-[300px]">
+      <h3 className="mb-4 font-medium">Unmatched Fruits</h3>
+      <UnmatchedChart
+        unmatched={data.unmatched}
+        totalApples={data.metrics.totalApples}
+        totalOranges={data.metrics.totalOranges}
+      />
+    </div>
+  );
+}
+
+async function PreferencePopularityContent() {
+  const data = await getDashboardData();
+  return (
+    <div className="card min-h-[300px]">
+      <h3 className="mb-4 font-medium">Preference Popularity</h3>
+      <PreferencePopularityChart preferences={data.preferences} />
+    </div>
+  );
+}
+
+async function ScoreBalanceContent() {
+  const data = await getDashboardData();
+  return (
+    <div className="card min-h-[300px]">
+      <h3 className="mb-4 font-medium">Score Balance</h3>
+      <ScoreBalanceChart matchScores={data.matchScores} />
+    </div>
+  );
+}
+
+async function ConfidenceContent() {
+  const data = await getDashboardData();
+  return (
+    <div className="card min-h-[300px]">
+      <h3 className="mb-4 font-medium">Confidence Distribution</h3>
+      <ConfidenceChart matchScores={data.matchScores} />
+    </div>
+  );
+}
+
+async function SupplyDemandContent() {
+  const data = await getDashboardData();
+  return (
+    <div className="card min-h-[300px]">
+      <h3 className="mb-4 font-medium">Supply vs Demand</h3>
+      <SupplyDemandChart
+        preferences={data.preferences}
+        attributes={data.attributes}
+      />
+    </div>
+  );
+}
+
+function ChartSkeleton({ title }: { title: string }) {
+  return (
+    <div className="card min-h-[300px] animate-pulse">
+      <h3 className="mb-4 font-medium">{title}</h3>
+      <div className="space-y-2">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3">
+            <div className="w-16 h-4 rounded bg-zinc-200 dark:bg-zinc-700" />
+            <div className="flex-1 h-6 rounded bg-zinc-200 dark:bg-zinc-700" />
+            <div className="w-8 h-4 rounded bg-zinc-200 dark:bg-zinc-700" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RecentMatchesSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 3 }).map((_, i) => (
+        <tr key={i} className="border-b border-zinc-100 dark:border-zinc-800">
+          <td className="px-4 py-3">
+            <div className="h-4 w-24 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+          </td>
+          <td className="px-4 py-3">
+            <div className="h-4 w-24 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+          </td>
+          <td className="px-4 py-3">
+            <div className="h-4 w-20 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+          </td>
+          <td className="px-4 py-3">
+            <div className="h-4 w-16 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+          </td>
+          <td className="px-4 py-3">
+            <div className="h-4 w-32 animate-pulse rounded bg-zinc-200 dark:bg-zinc-700" />
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
 // =============================================================================
 // COMPONENTS
 // =============================================================================
@@ -122,19 +319,6 @@ function DashboardSkeleton() {
   );
 }
 
-/**
- * A helper component to display scaffold notes in the UI.
- * Remove this component entirely when building your solution!
- */
-function ScaffoldNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-4 rounded-lg border border-dashed border-amber-400/50 bg-amber-50/50 px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/20 dark:text-amber-400">
-      <span className="mr-2">💡</span>
-      {children}
-    </div>
-  );
-}
-
 // =============================================================================
 // PAGE
 // =============================================================================
@@ -154,60 +338,34 @@ export default function DashboardPage() {
                 Creating perfect pears, one match at a time
               </p>
             </div>
-            <div className="flex items-center gap-4">
-              <button className="btn-primary">New Conversation</button>
-            </div>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-6 py-8">
+
+        {/* Conversation Section */}
+        <section className="mb-8">
+          <h2 className="mb-4 text-lg font-semibold">
+            Fruit Conversation
+          </h2>
+          <ConversationPanel />
+        </section>
+
         {/* Metrics Section */}
         <section className="mb-8">
           <h2 className="mb-4 text-lg font-semibold">Overview Metrics</h2>
-          <ScaffoldNote>
-            <strong>This entire section is just an example!</strong> Think about
-            what metrics actually prove your matchmaking system works well.
-            Quality over quantity - pick metrics that tell a compelling story.
-          </ScaffoldNote>
           <Suspense fallback={<DashboardSkeleton />}>
             <DashboardContent />
           </Suspense>
         </section>
 
-        {/* Visualization Section */}
-        <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">
-            Matchmaking Visualization
-          </h2>
-          <ScaffoldNote>
-            <strong>Build whatever visualization makes sense for your solution!</strong>{" "}
-            This could be a chat interface, a network graph, a timeline, an
-            animation - get creative and show off your approach.
-          </ScaffoldNote>
-          <div className="card min-h-[400px]">
-            <div className="flex h-full items-center justify-center text-muted">
-              <div className="text-center">
-                <p className="text-4xl">🎯</p>
-                <p className="mt-4 text-lg font-medium">Visualization Area</p>
-                <p className="mt-2 max-w-md text-sm">
-                  Replace this with your own visualization. The README mentions
-                  &quot;you may choose the medium&quot; - so be creative!
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+        
 
         {/* Recent Matches Section */}
         <section className="mb-8">
           <h2 className="mb-4 text-lg font-semibold">Recent Matches</h2>
-          <ScaffoldNote>
-            <strong>A table might not be the best way to show matches.</strong>{" "}
-            Consider cards, a feed, or something more visual. You decide what
-            data to show and how to present it.
-          </ScaffoldNote>
           <div className="card">
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -231,15 +389,9 @@ export default function DashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-8 text-center text-sm text-muted"
-                    >
-                      No matches yet. Start a new conversation to create your
-                      first pear! 🍐
-                    </td>
-                  </tr>
+                  <Suspense fallback={<RecentMatchesSkeleton />}>
+                    <RecentMatchesContent />
+                  </Suspense>
                 </tbody>
               </table>
             </div>
@@ -249,46 +401,34 @@ export default function DashboardPage() {
         {/* Analytics Section */}
         <section>
           <h2 className="mb-4 text-lg font-semibold">Analytics</h2>
-          <ScaffoldNote>
-            <strong>
-              These chart placeholders are arbitrary examples - don&apos;t feel bound
-              to them!
-            </strong>{" "}
-            Design analytics that demonstrate YOUR system&apos;s performance. What
-            metrics convince YOU that the matchmaking is working well?
-          </ScaffoldNote>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="card min-h-[300px]">
-              <h3 className="mb-4 font-medium text-muted">
-                Example: Match Quality Distribution
-              </h3>
-              <div className="flex h-full items-center justify-center text-muted">
-                <p className="text-sm">
-                  Replace with your own analytics component
-                </p>
-              </div>
-            </div>
-            <div className="card min-h-[300px]">
-              <h3 className="mb-4 font-medium text-muted">
-                Example: Matches Over Time
-              </h3>
-              <div className="flex h-full items-center justify-center text-muted">
-                <p className="text-sm">
-                  Replace with your own analytics component
-                </p>
-              </div>
-            </div>
+            <Suspense fallback={<ChartSkeleton title="Match Quality Distribution" />}>
+              <MatchQualityContent />
+            </Suspense>
+            <Suspense fallback={<ChartSkeleton title="Score Balance" />}>
+              <ScoreBalanceContent />
+            </Suspense>
+            <Suspense fallback={<ChartSkeleton title="Preference Popularity" />}>
+              <PreferencePopularityContent />
+            </Suspense>
+            <Suspense fallback={<ChartSkeleton title="Supply vs Demand" />}>
+              <SupplyDemandContent />
+            </Suspense>
+            <Suspense fallback={<ChartSkeleton title="Confidence Distribution" />}>
+              <ConfidenceContent />
+            </Suspense>
+            <Suspense fallback={<ChartSkeleton title="Unmatched Fruits" />}>
+              <UnmatchedContent />
+            </Suspense>
           </div>
         </section>
 
-        {/* Footer Note */}
-        <footer className="mt-12 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-6 py-4 text-center text-sm text-muted dark:border-zinc-700 dark:bg-zinc-900">
-          <p className="font-medium">🚀 This entire dashboard is just scaffolding!</p>
-          <p className="mt-1">
-            Feel free to completely redesign, restructure, or rebuild from
-            scratch.
-          </p>
-        </footer>
+        {/* Control Panel Section */}
+        <section className="mb-8">
+          <h2 className="mb-4 text-lg font-semibold">Controls</h2>
+          <ControlPanel />
+        </section>
+
       </main>
     </div>
   );

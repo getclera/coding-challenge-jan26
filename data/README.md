@@ -20,7 +20,7 @@ Each fruit entity (Apple or Orange) consists of two main components:
 ```typescript
 interface Fruit {
   type: "apple" | "orange";
-  attributes: FruitAttributes;r
+  attributes: FruitAttributes;
   preferences: FruitPreferences;
 }
 ```

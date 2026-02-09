@@ -69,6 +69,10 @@ Now that we have our data and access to it, we need to implement the core of our
    - Generate natural language response about the matches
    - Include match explanations and compatibility scores if time allows
 
+
+#### Create .env files
+Follow the directions in `.env.example` to create a `.env` file in the root directory and a `.env.local` file in `frontend/`.
+
 #### Running the Backend Locally
 
 ```bash
@@ -76,11 +80,21 @@ Now that we have our data and access to it, we need to implement the core of our
 npx supabase start
 
 # Serve edge functions (in a separate terminal)
-npx supabase functions serve --no-verify-jwt
+npx supabase functions serve --env-file .env --no-verify-jwt
 
 # Test the functions
 curl http://127.0.0.1:54321/functions/v1/get-incoming-apple -H "Content-Type: application/json" -d '{}'
 curl http://127.0.0.1:54321/functions/v1/get-incoming-orange -H "Content-Type: application/json" -d '{}'
+```
+
+### Start the Surreal Database Locally
+```bash
+docker run --rm -p 8000:8000 surrealdb/surrealdb:latest start --user root --pass root memory
+```
+
+### Seed the database
+```bash
+pnpm db:seed
 ```
 
 #### Running the Frontend Locally

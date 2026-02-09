@@ -2,91 +2,35 @@ import { create } from "zustand";
 import { devtools, persist } from "zustand/middleware";
 
 // =============================================================================
-// ⚠️  DISCLAIMER
-// =============================================================================
-// This store structure is just a STARTING POINT. Feel free to:
-// - Completely redesign the state shape
-// - Remove types/fields that don't fit your solution
-// - Add your own types and actions
-// - Use a different state management approach entirely
-//
-// The types below are examples based on what we imagined - your implementation
-// may look completely different, and that's great!
+// SHARED CONFIG (imported from single source of truth)
 // =============================================================================
 
-// =============================================================================
-// TYPES (Examples - modify or replace these!)
-// =============================================================================
+import {
+  type AdminConfig,
+  DEFAULT_ADMIN_CONFIG,
+  LLM_MODELS,
+} from "@shared/config";
 
-export interface Apple {
-  id: string;
-  name: string;
-  attributes: Record<string, unknown>;
-  preferences: Record<string, unknown>;
-  createdAt: Date;
-}
-
-export interface Orange {
-  id: string;
-  name: string;
-  attributes: Record<string, unknown>;
-  preferences: Record<string, unknown>;
-  createdAt: Date;
-}
-
-export interface Match {
-  id: string;
-  appleId: string;
-  orangeId: string;
-  score: number;
-  status: "pending" | "confirmed" | "rejected";
-  createdAt: Date;
-}
-
-export interface Conversation {
-  id: string;
-  type: "apple" | "orange";
-  fruitId: string;
-  messages: ConversationMessage[];
-  status: "active" | "completed" | "error";
-  createdAt: Date;
-}
-
-export interface ConversationMessage {
-  id: string;
-  role: "system" | "user" | "assistant";
-  content: string;
-  timestamp: Date;
-}
+// Re-export for convenience so existing consumers don't break
+export { type AdminConfig, DEFAULT_ADMIN_CONFIG, LLM_MODELS };
 
 // =============================================================================
 // STORE STATE
 // =============================================================================
 
 interface MatchmakingState {
-  // Data
-  apples: Apple[];
-  oranges: Orange[];
-  matches: Match[];
-  conversations: Conversation[];
+  // Config
+  matchConfig: AdminConfig;
 
   // UI State
-  activeConversationId: string | null;
   isLoading: boolean;
   error: string | null;
 
   // Actions
-  setApples: (apples: Apple[]) => void;
-  setOranges: (oranges: Orange[]) => void;
-  addMatch: (match: Match) => void;
-  setActiveConversation: (id: string | null) => void;
-  addConversation: (conversation: Conversation) => void;
-  addMessageToConversation: (
-    conversationId: string,
-    message: ConversationMessage
-  ) => void;
   setLoading: (isLoading: boolean) => void;
   setError: (error: string | null) => void;
+  setMatchConfig: (config: Partial<AdminConfig>) => void;
+  resetMatchConfig: () => void;
   reset: () => void;
 }
 
@@ -95,11 +39,7 @@ interface MatchmakingState {
 // =============================================================================
 
 const initialState = {
-  apples: [],
-  oranges: [],
-  matches: [],
-  conversations: [],
-  activeConversationId: null,
+  matchConfig: DEFAULT_ADMIN_CONFIG,
   isLoading: false,
   error: null,
 };
@@ -114,65 +54,26 @@ export const useMatchmakingStore = create<MatchmakingState>()(
       (set) => ({
         ...initialState,
 
-        setApples: (apples) => set({ apples }),
-
-        setOranges: (oranges) => set({ oranges }),
-
-        addMatch: (match) =>
-          set((state) => ({
-            matches: [...state.matches, match],
-          })),
-
-        setActiveConversation: (id) => set({ activeConversationId: id }),
-
-        addConversation: (conversation) =>
-          set((state) => ({
-            conversations: [...state.conversations, conversation],
-          })),
-
-        addMessageToConversation: (conversationId, message) =>
-          set((state) => ({
-            conversations: state.conversations.map((conv) =>
-              conv.id === conversationId
-                ? { ...conv, messages: [...conv.messages, message] }
-                : conv
-            ),
-          })),
-
         setLoading: (isLoading) => set({ isLoading }),
 
         setError: (error) => set({ error }),
+
+        setMatchConfig: (config) =>
+          set((state) => ({
+            matchConfig: { ...state.matchConfig, ...config },
+          })),
+
+        resetMatchConfig: () => set({ matchConfig: DEFAULT_ADMIN_CONFIG }),
 
         reset: () => set(initialState),
       }),
       {
         name: "matchmaking-storage",
-        // Only persist specific fields
         partialize: (state) => ({
-          conversations: state.conversations,
-          matches: state.matches,
+          matchConfig: state.matchConfig,
         }),
       }
     ),
     { name: "MatchmakingStore" }
   )
 );
-
-// =============================================================================
-// SELECTORS
-// =============================================================================
-
-// Example selectors for computed values
-export const selectActiveConversation = (state: MatchmakingState) =>
-  state.conversations.find((c) => c.id === state.activeConversationId);
-
-export const selectMatchCount = (state: MatchmakingState) =>
-  state.matches.length;
-
-export const selectSuccessRate = (state: MatchmakingState) => {
-  const confirmed = state.matches.filter((m) => m.status === "confirmed").length;
-  return state.matches.length > 0
-    ? Math.round((confirmed / state.matches.length) * 100)
-    : 0;
-};
-
