@@ -28,8 +28,20 @@ export function formatDate(date: Date | string): string {
 /**
  * Formats a relative time (e.g., "2 minutes ago")
  */
-export function formatRelativeTime(date: Date | string): string {
+export function formatRelativeTime(date: Date | string | null | undefined): string {
+  // Handle null/undefined
+  if (!date) {
+    return "unknown";
+  }
+
   const d = typeof date === "string" ? new Date(date) : date;
+
+  // Check if date is valid
+  if (isNaN(d.getTime())) {
+    console.warn("Invalid date passed to formatRelativeTime:", date);
+    return "unknown";
+  }
+
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const diffSecs = Math.floor(diffMs / 1000);

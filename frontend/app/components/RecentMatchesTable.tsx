@@ -22,16 +22,26 @@ function FruitIcon({ type }: { type: string }) {
   return type === "apple" ? "🍎" : type === "orange" ? "🍊" : "🍐";
 }
 
+function ScoreBadge({ score }: { score: number }) {
+  const cls = score >= 90
+    ? "score-badge score-excellent"
+    : score >= 70
+    ? "score-badge score-good"
+    : score >= 50
+    ? "score-badge score-fair"
+    : "score-badge score-poor";
+  return <span className={cls}>{score}%</span>;
+}
+
 function FruitCard({ fruitId, type }: { fruitId: string; type: string }) {
-  // Extract just the unique part after the colon
   const shortId = fruitId.split(':')[1]?.substring(0, 8) || fruitId.substring(0, 8);
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-2xl">{FruitIcon({ type })}</span>
-      <div className="flex flex-col">
-        <span className="text-sm font-medium capitalize">{type}</span>
-        <code className="text-xs text-muted font-mono">{shortId}</code>
+    <div className="flex items-center gap-2.5">
+      <span className="text-3xl leading-none">{FruitIcon({ type })}</span>
+      <div className="flex flex-col gap-0.5">
+        <span className="text-sm font-bold capitalize tracking-wide">{type}</span>
+        <code className="text-[10px] text-[var(--color-muted)] font-mono tracking-wider">{shortId}</code>
       </div>
     </div>
   );
@@ -42,9 +52,12 @@ export function RecentMatchesTable({ matches }: RecentMatchesTableProps) {
 
   if (matches.length === 0) {
     return (
-      <div className="card">
-        <div className="px-4 py-8 text-center text-sm text-muted">
-          No matches yet. Start a new conversation to create your first match!
+      <div className="card border-l-[var(--color-muted)]">
+        <div className="px-4 py-12 text-center">
+          <div className="text-5xl mb-3 opacity-30">🍐</div>
+          <p className="text-sm text-[var(--color-muted)] font-medium">
+            No matches yet. Start a new conversation to create your first match!
+          </p>
         </div>
       </div>
     );
@@ -53,57 +66,61 @@ export function RecentMatchesTable({ matches }: RecentMatchesTableProps) {
   return (
     <>
       <div className="space-y-3">
-        {matches.map((match) => (
-          <div
-            key={match.id}
-            className="card hover:shadow-md transition-shadow duration-200 cursor-pointer hover:border-blue-400 dark:hover:border-blue-500"
-            onClick={() => setSelectedMatch(match)}
-          >
-          <div className="flex items-center justify-between gap-4 p-4">
-            {/* Left: New Fruit */}
-            <div className="flex-1">
-              <FruitCard fruitId={match.newFruitId} type={match.newFruitType} />
-            </div>
+        {matches.map((match, idx) => {
+          const accentColor = match.mutualScore >= 90
+            ? "var(--color-pear)"
+            : match.mutualScore >= 70
+            ? "var(--color-primary)"
+            : "var(--color-orange)";
 
-            {/* Center: Match indicator & score */}
-            <div className="flex items-center gap-3">
-              <div className="text-2xl">💕</div>
-              <div className="flex flex-col items-center">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold ${
-                    match.mutualScore >= 90
-                      ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300"
-                      : match.mutualScore >= 70
-                      ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300"
-                      : match.mutualScore >= 50
-                      ? "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300"
-                      : "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300"
-                  }`}
-                >
-                  {match.mutualScore}%
-                </span>
-                <span className="text-xs text-muted mt-1">
+          return (
+            <div
+              key={match.id}
+              className="card cursor-pointer transition-all duration-200 hover:shadow-[var(--shadow-md)] hover:border-[var(--color-primary)] group animate-fade-in"
+              style={{
+                borderLeftColor: accentColor,
+                animationDelay: `${idx * 50}ms`
+              }}
+              onClick={() => setSelectedMatch(match)}
+            >
+              <div className="flex items-center justify-between gap-6 p-2">
+                {/* Left: New Fruit */}
+                <div className="flex-1">
+                  <FruitCard fruitId={match.newFruitId} type={match.newFruitType} />
+                </div>
+
+                {/* Center: Match indicator & details */}
+                <div className="flex flex-col items-center gap-2">
+                  <div className="text-2xl transition-transform group-hover:scale-125">
+                    ❤️
+                  </div>
+                  <ScoreBadge score={match.mutualScore} />
+                </div>
+
+                {/* Right: Matched Fruit */}
+                <div className="flex-1 flex justify-end">
+                  <FruitCard fruitId={match.matchedFruitId} type={match.matchedFruitType} />
+                </div>
+              </div>
+
+              {/* Time footer */}
+              <div className="mt-3 pt-2 border-t border-[var(--color-border)] flex items-center justify-center">
+                <span className="text-[10px] uppercase tracking-widest font-bold text-[var(--color-muted)]">
                   {formatRelativeTime(match.createdAt)}
                 </span>
               </div>
             </div>
+          );
+        })}
+      </div>
 
-            {/* Right: Matched Fruit */}
-            <div className="flex-1 flex justify-end">
-              <FruitCard fruitId={match.matchedFruitId} type={match.matchedFruitType} />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-
-    {/* Match Details Modal */}
-    {selectedMatch && (
-      <MatchDetailsModal
-        match={selectedMatch}
-        onClose={() => setSelectedMatch(null)}
-      />
-    )}
+      {/* Match Details Modal */}
+      {selectedMatch && (
+        <MatchDetailsModal
+          match={selectedMatch}
+          onClose={() => setSelectedMatch(null)}
+        />
+      )}
     </>
   );
 }

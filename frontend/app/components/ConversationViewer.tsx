@@ -19,9 +19,12 @@ export function ConversationViewer({ conversationId }: ConversationViewerProps) 
 
   if (!conversationId) {
     return (
-      <div className="flex items-center justify-center h-64 bg-gray-50 dark:bg-gray-900 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-700">
-        <p className="text-gray-500 dark:text-gray-400">
-          Click New Apple or New Orange to start a conversation
+      <div className="flex flex-col items-center justify-center h-80 border-2 border-dashed rounded-[var(--radius-lg)]"
+        style={{ borderColor: "var(--color-border)", background: "var(--color-background)" }}
+      >
+        <div className="text-6xl mb-4 opacity-20">🍎🍊</div>
+        <p className="text-[var(--color-muted)] font-bold text-sm tracking-wide">
+          Click New Apple or New Orange to start
         </p>
       </div>
     );
@@ -29,8 +32,9 @@ export function ConversationViewer({ conversationId }: ConversationViewerProps) 
 
   if (!conversation) {
     return (
-      <div className="flex items-center justify-center h-64 bg-gray-50 dark:bg-gray-900 rounded-lg">
-        <p className="text-gray-500 dark:text-gray-400">Loading conversation...</p>
+      <div className="flex flex-col items-center justify-center h-80 rounded-[var(--radius-lg)]" style={{ background: "var(--color-background)" }}>
+        <div className="text-5xl mb-3 animate-pulse-subtle">🍐</div>
+        <p className="text-[var(--color-muted)] font-medium">Loading conversation...</p>
       </div>
     );
   }
@@ -38,36 +42,53 @@ export function ConversationViewer({ conversationId }: ConversationViewerProps) 
   return (
     <div className="max-w-3xl mx-auto space-y-4 py-4">
       {conversation.messages?.map((msg: any, idx: number) => (
-        <MessageBubble key={idx} message={msg} />
+        <MessageBubble key={idx} message={msg} index={idx} />
       ))}
     </div>
   );
 }
 
-function MessageBubble({ message }: { message: ConversationMessage }) {
+function MessageBubble({ message, index }: { message: ConversationMessage; index: number }) {
   const isMatchmaker = message.role === "matchmaker";
   const isFruit = message.role === "fruit";
   const isSystem = message.role === "system";
 
   return (
     <div
-      className={`flex ${
+      className={`flex animate-slide-in-${
+        isMatchmaker ? "right" : isFruit ? "left" : "left"
+      } ${
         isMatchmaker ? "justify-end" : isFruit ? "justify-start" : "justify-center"
       }`}
+      style={{ animationDelay: `${index * 80}ms` }}
     >
       <div
-        className={`rounded-lg px-4 py-3 max-w-lg ${
+        className={`rounded-[var(--radius-lg)] px-5 py-3.5 max-w-lg border-2 shadow-[var(--shadow-sm)] ${
           isMatchmaker
-            ? "bg-green-100 dark:bg-green-900 text-green-900 dark:text-green-100"
+            ? "border-[var(--color-pear)]"
             : isFruit
-            ? "bg-blue-100 dark:bg-blue-900 text-blue-900 dark:text-blue-100"
-            : "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm italic"
+            ? "border-[var(--color-primary)]"
+            : "border-[var(--color-border)]"
         }`}
+        style={{
+          background: isMatchmaker
+            ? "var(--color-pear)"
+            : isFruit
+            ? "rgba(184, 134, 11, 0.15)"
+            : "var(--color-card)",
+          color: isMatchmaker ? "#ffffff" : "var(--color-foreground)",
+        }}
       >
         {!isSystem && (
-          <div className="font-semibold text-sm mb-1">{message.speaker}</div>
+          <div className="font-extrabold text-xs uppercase tracking-widest mb-2" style={{
+            color: isMatchmaker ? "rgba(255, 255, 255, 0.85)" : "var(--color-primary)"
+          }}>
+            {message.speaker}
+          </div>
         )}
-        <div className="text-base whitespace-pre-wrap">{message.content}</div>
+        <div className={`leading-relaxed ${isSystem ? 'text-sm italic text-[var(--color-muted)] text-center' : 'text-base'}`}>
+          {message.content}
+        </div>
       </div>
     </div>
   );

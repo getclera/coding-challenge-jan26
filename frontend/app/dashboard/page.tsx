@@ -19,12 +19,12 @@ function MetricCardSkeleton() {
   return (
     <div className="metric-card animate-pulse">
       <div className="flex items-center justify-between">
-        <div className="h-8 w-8 rounded bg-zinc-200 dark:bg-zinc-700" />
-        <div className="h-4 w-20 rounded bg-zinc-200 dark:bg-zinc-700" />
+        <div className="h-8 w-8 rounded bg-[var(--color-border)]" />
+        <div className="h-4 w-20 rounded bg-[var(--color-border)]" />
       </div>
       <div className="mt-4">
-        <div className="h-8 w-24 rounded bg-zinc-200 dark:bg-zinc-700" />
-        <div className="mt-2 h-4 w-32 rounded bg-zinc-200 dark:bg-zinc-700" />
+        <div className="h-8 w-24 rounded bg-[var(--color-border)]" />
+        <div className="mt-2 h-4 w-32 rounded bg-[var(--color-border)]" />
       </div>
     </div>
   );
@@ -43,15 +43,36 @@ function DashboardSkeleton() {
 export default function DashboardPage() {
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-200 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
-        <div className="mx-auto max-w-7xl px-6 py-6">
-          <div className="flex items-center justify-between">
+      {/* Header — bold colored band, no glassmorphism */}
+      <header className="relative overflow-hidden border-b-2 border-[var(--color-border)]"
+        style={{
+          background: "linear-gradient(135deg, var(--color-card) 0%, var(--color-background) 100%)",
+        }}
+      >
+        {/* Decorative fruit silhouettes */}
+        <div className="absolute -right-8 -top-8 text-[120px] opacity-[0.04] select-none pointer-events-none leading-none" aria-hidden>
+          🍎
+        </div>
+        <div className="absolute right-24 -bottom-4 text-[80px] opacity-[0.04] select-none pointer-events-none leading-none" aria-hidden>
+          🍊
+        </div>
+
+        <div className="mx-auto max-w-7xl px-6 py-7">
+          <div className="flex items-end justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">
-                🍎 Matchmaking Dashboard 🍊
-              </h1>
-              <p className="mt-1 text-sm text-muted">
-                Creating perfect pears, one match at a time
+              <div className="flex items-center gap-3 mb-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-3xl">🍎</span>
+                  <span className="text-xl text-[var(--color-muted)]">&times;</span>
+                  <span className="text-3xl">🍊</span>
+                </div>
+                <div className="h-8 w-[3px] bg-[var(--color-primary)] rounded-full" />
+                <h1 className="text-2xl font-extrabold tracking-tight">
+                  The Orchard
+                </h1>
+              </div>
+              <p className="text-sm text-[var(--color-muted)] ml-[1px] tracking-wide">
+                Matchmaking Dashboard &mdash; creating perfect pears, one match at a time
               </p>
             </div>
           </div>
@@ -59,18 +80,24 @@ export default function DashboardPage() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">Overview Metrics</h2>
+        <section className="mb-10">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-1.5 h-6 rounded-full bg-[var(--color-primary)]" />
+            <h2 className="text-lg font-bold tracking-tight">Overview Metrics</h2>
+          </div>
           <Suspense fallback={<DashboardSkeleton />}>
             <DashboardDataWrapper />
           </Suspense>
         </section>
 
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">
-            Live Matchmaking Conversations
-          </h2>
-          <div className="card min-h-[400px] p-6">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-1.5 h-6 rounded-full bg-[var(--color-pear)]" />
+            <h2 className="text-lg font-bold tracking-tight">
+              Live Matchmaking Conversations
+            </h2>
+          </div>
+          <div className="card border-l-[var(--color-pear)] min-h-[400px] p-6">
             <ConversationSection />
           </div>
         </section>

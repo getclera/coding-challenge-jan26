@@ -43,6 +43,7 @@ Deno.serve(async (req) => {
         newToMatchedScore: topMatch.newToMatchedScore.score,
         matchedToNewScore: topMatch.matchedToNewScore.score,
         mutualScore: topMatch.mutualScore,
+        createdAt: new Date().toISOString(),
         conversationData: {
           messages: [
             { role: "fruit", content: orangeAttrs },

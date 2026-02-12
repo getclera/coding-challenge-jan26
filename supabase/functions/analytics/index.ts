@@ -55,9 +55,13 @@ Deno.serve(async (req) => {
       }
     });
 
-    const recentMatchesWithTypes = recentMatches.map((m: DbMatch) => {
+    const recentMatchesWithTypes = recentMatches.map((m: DbMatch, index: number) => {
       const newFruitIdStr = m.newFruitId?.toString() || String(m.newFruitId);
       const matchedFruitIdStr = m.matchedFruitId?.toString() || String(m.matchedFruitId);
+
+      // For old matches without createdAt, create timestamps going backwards from now
+      // This gives them realistic relative times instead of all being "just now"
+      const fallbackTime = new Date(Date.now() - (index * 60000)).toISOString(); // 1 minute apart
 
       return {
         id: m.id?.toString() || String(m.id),
@@ -66,7 +70,7 @@ Deno.serve(async (req) => {
         matchedFruitId: matchedFruitIdStr,
         matchedFruitType: fruitTypeMap.get(matchedFruitIdStr) || 'unknown',
         mutualScore: m.mutualScore,
-        createdAt: m.createdAt || new Date().toISOString(),
+        createdAt: m.createdAt || fallbackTime,
       };
     });
 

@@ -39,16 +39,34 @@ interface FruitDetails {
   };
 }
 
+function ScoreBadge({ score }: { score: number }) {
+  const cls = score >= 90
+    ? "score-badge score-excellent"
+    : score >= 70
+    ? "score-badge score-good"
+    : score >= 50
+    ? "score-badge score-fair"
+    : "score-badge score-poor";
+  return <span className={cls}>{score}%</span>;
+}
+
 export function MatchDetailsModal({ match, onClose }: MatchDetailsModalProps) {
   const [newFruit, setNewFruit] = useState<FruitDetails | null>(null);
   const [matchedFruit, setMatchedFruit] = useState<FruitDetails | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, []);
+
   useEffect(() => {
     async function fetchFruitDetails() {
       try {
         setLoading(true);
-        // Fetch both fruits' details
         const [newFruitRes, matchedFruitRes] = await Promise.all([
           fetch(`http://127.0.0.1:54321/functions/v1/get-fruit?id=${match.newFruitId}`),
           fetch(`http://127.0.0.1:54321/functions/v1/get-fruit?id=${match.matchedFruitId}`),
@@ -71,7 +89,6 @@ export function MatchDetailsModal({ match, onClose }: MatchDetailsModalProps) {
   const newFruitEmoji = match.newFruitType === 'apple' ? '🍎' : '🍊';
   const matchedFruitEmoji = match.matchedFruitType === 'apple' ? '🍎' : '🍊';
 
-  // Helper to check if a preference matches an attribute
   const checkMatch = (attrValue: any, prefValue: any, type: string): boolean => {
     if (prefValue === null || prefValue === undefined) return true;
 
@@ -88,7 +105,6 @@ export function MatchDetailsModal({ match, onClose }: MatchDetailsModalProps) {
     return attrValue === prefValue;
   };
 
-  // Calculate preference match counts
   const calculatePreferenceMatches = (preferences: any, attributes: any) => {
     let total = 0;
     let matched = 0;
@@ -129,137 +145,139 @@ export function MatchDetailsModal({ match, onClose }: MatchDetailsModalProps) {
   const matchedToNew = newFruit && matchedFruit ? calculatePreferenceMatches(matchedFruit.preferences, newFruit.attributes) : null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-zinc-900 rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
+      style={{ background: "rgba(0, 0, 0, 0.65)" }}
+      onClick={onClose}
+    >
+      <div
+        className="rounded-[var(--radius-lg)] max-w-4xl w-full max-h-[90vh] overflow-y-auto border-2 border-[var(--color-border)] animate-pop-in"
+        style={{
+          background: "var(--color-background)",
+          boxShadow: "var(--shadow-xl)"
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="sticky top-0 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 p-6 flex items-center justify-between">
+        <div
+          className="sticky top-0 z-10 border-b-2 border-[var(--color-border)] p-6 flex items-center justify-between"
+          style={{ background: "var(--color-card)" }}
+        >
           <div className="flex items-center gap-4">
-            <h2 className="text-2xl font-bold">Match Details</h2>
-            <div className={`px-4 py-1.5 rounded-full font-bold ${
-              match.mutualScore >= 90
-                ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                : match.mutualScore >= 70
-                ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300'
-                : 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300'
-            }`}>
-              {match.mutualScore}% Match
+            <div className="flex items-center gap-2">
+              <div className="w-1.5 h-8 rounded-full bg-[var(--color-pear)]" />
+              <h2 className="text-2xl font-extrabold tracking-tight">Match Details</h2>
             </div>
+            <ScoreBadge score={match.mutualScore} />
           </div>
           <button
             onClick={onClose}
-            className="text-2xl text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+            className="w-10 h-10 flex items-center justify-center rounded-full text-2xl transition-all duration-200 hover:bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-foreground)]"
           >
             ×
           </button>
         </div>
 
         {loading ? (
-          <div className="p-12 text-center text-muted">Loading fruit details...</div>
+          <div className="p-16 text-center">
+            <div className="text-5xl mb-4 animate-pulse-subtle">🍐</div>
+            <p className="text-[var(--color-muted)] font-medium">Loading fruit details...</p>
+          </div>
         ) : !newFruit || !matchedFruit ? (
-          <div className="p-12 text-center text-red-500">Failed to load fruit details</div>
+          <div className="p-16 text-center text-red-600 font-bold">Failed to load fruit details</div>
         ) : (
-          <div className="p-6 space-y-6">
+          <div className="p-6 space-y-8">
             {/* Fruit Headers */}
             <div className="grid grid-cols-2 gap-6">
-              <div className="card text-center">
-                <div className="text-5xl mb-2">{newFruitEmoji}</div>
-                <h3 className="text-lg font-bold capitalize">{match.newFruitType}</h3>
-                <code className="text-xs text-muted">{match.newFruitId.split(':')[1]?.substring(0, 8)}</code>
+              <div className="card border-l-[var(--color-apple)] text-center">
+                <div className="text-6xl mb-3">{newFruitEmoji}</div>
+                <h3 className="text-xl font-extrabold capitalize tracking-tight">{match.newFruitType}</h3>
+                <code className="text-xs text-[var(--color-muted)] font-mono tracking-wider">
+                  {match.newFruitId.split(':')[1]?.substring(0, 8)}
+                </code>
               </div>
-              <div className="card text-center">
-                <div className="text-5xl mb-2">{matchedFruitEmoji}</div>
-                <h3 className="text-lg font-bold capitalize">{match.matchedFruitType}</h3>
-                <code className="text-xs text-muted">{match.matchedFruitId.split(':')[1]?.substring(0, 8)}</code>
+              <div className="card border-l-[var(--color-orange)] text-center">
+                <div className="text-6xl mb-3">{matchedFruitEmoji}</div>
+                <h3 className="text-xl font-extrabold capitalize tracking-tight">{match.matchedFruitType}</h3>
+                <code className="text-xs text-[var(--color-muted)] font-mono tracking-wider">
+                  {match.matchedFruitId.split(':')[1]?.substring(0, 8)}
+                </code>
               </div>
             </div>
 
             {/* Attributes */}
             <div>
-              <h3 className="text-lg font-semibold mb-3">Attributes</h3>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-1.5 h-5 rounded-full bg-[var(--color-primary)]" />
+                <h3 className="text-lg font-bold tracking-tight">Attributes</h3>
+              </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="card">
-                  <h4 className="font-medium mb-3 text-sm text-muted capitalize">{match.newFruitType}</h4>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted">Size:</span>
-                      <span className="font-medium">{newFruit.attributes.size ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Weight:</span>
-                      <span className="font-medium">{newFruit.attributes.weight ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Shine:</span>
-                      <span className="font-medium">{newFruit.attributes.shineFactor ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Has Stem:</span>
-                      <span className="font-medium">{newFruit.attributes.hasStem ? '✓' : '✗'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Has Leaf:</span>
-                      <span className="font-medium">{newFruit.attributes.hasLeaf ? '✓' : '✗'}</span>
-                    </div>
+                <div className="card border-l-[var(--color-apple)]">
+                  <h4 className="font-extrabold text-xs uppercase tracking-widest text-[var(--color-muted)] mb-4 capitalize">
+                    {match.newFruitType}
+                  </h4>
+                  <div className="space-y-2.5 text-sm">
+                    {[
+                      { label: "Size", value: newFruit.attributes.size },
+                      { label: "Weight", value: newFruit.attributes.weight },
+                      { label: "Shine", value: newFruit.attributes.shineFactor },
+                      { label: "Stem", value: newFruit.attributes.hasStem ? '✓' : '✗' },
+                      { label: "Leaf", value: newFruit.attributes.hasLeaf ? '✓' : '✗' },
+                    ].map((attr) => (
+                      <div key={attr.label} className="flex justify-between items-center p-2 rounded-[var(--radius-sm)]" style={{ background: "var(--color-background)" }}>
+                        <span className="text-[var(--color-muted)] font-bold text-xs uppercase tracking-wider">{attr.label}:</span>
+                        <span className="font-bold">{attr.value ?? 'N/A'}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
-                <div className="card">
-                  <h4 className="font-medium mb-3 text-sm text-muted capitalize">{match.matchedFruitType}</h4>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-muted">Size:</span>
-                      <span className="font-medium">{matchedFruit.attributes.size ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Weight:</span>
-                      <span className="font-medium">{matchedFruit.attributes.weight ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Shine:</span>
-                      <span className="font-medium">{matchedFruit.attributes.shineFactor ?? 'N/A'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Has Stem:</span>
-                      <span className="font-medium">{matchedFruit.attributes.hasStem ? '✓' : '✗'}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-muted">Has Leaf:</span>
-                      <span className="font-medium">{matchedFruit.attributes.hasLeaf ? '✓' : '✗'}</span>
-                    </div>
+                <div className="card border-l-[var(--color-orange)]">
+                  <h4 className="font-extrabold text-xs uppercase tracking-widest text-[var(--color-muted)] mb-4 capitalize">
+                    {match.matchedFruitType}
+                  </h4>
+                  <div className="space-y-2.5 text-sm">
+                    {[
+                      { label: "Size", value: matchedFruit.attributes.size },
+                      { label: "Weight", value: matchedFruit.attributes.weight },
+                      { label: "Shine", value: matchedFruit.attributes.shineFactor },
+                      { label: "Stem", value: matchedFruit.attributes.hasStem ? '✓' : '✗' },
+                      { label: "Leaf", value: matchedFruit.attributes.hasLeaf ? '✓' : '✗' },
+                    ].map((attr) => (
+                      <div key={attr.label} className="flex justify-between items-center p-2 rounded-[var(--radius-sm)]" style={{ background: "var(--color-background)" }}>
+                        <span className="text-[var(--color-muted)] font-bold text-xs uppercase tracking-wider">{attr.label}:</span>
+                        <span className="font-bold">{attr.value ?? 'N/A'}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Score Calculation Explanation */}
-            <div className="card bg-blue-50 dark:bg-blue-950 border-blue-200 dark:border-blue-800">
-              <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
-                <span>📊</span>
-                How the {match.mutualScore}% Score is Calculated
-              </h3>
-              <div className="space-y-3 text-sm">
-                <div>
-                  <h4 className="font-medium mb-2">Step 1: Individual Compatibility Scores</h4>
-                  <p className="text-muted mb-2">Each fruit rates how well the other matches their preferences:</p>
-                  <div className="bg-white dark:bg-gray-900 rounded p-3 space-y-1">
-                    <div className="font-mono text-xs">
-                      {match.newFruitType} → {match.matchedFruitType}: <span className="font-bold">(matched preferences / total preferences) × 100</span>
-                    </div>
-                    <div className="font-mono text-xs">
-                      {match.matchedFruitType} → {match.newFruitType}: <span className="font-bold">(matched preferences / total preferences) × 100</span>
-                    </div>
+            {/* Score Explanation */}
+            <div className="card border-l-[var(--color-primary)]" style={{ background: "rgba(184, 134, 11, 0.05)" }}>
+              <div className="flex items-center gap-2 mb-4">
+                <span className="text-xl">📊</span>
+                <h3 className="text-base font-bold tracking-tight">
+                  How the {match.mutualScore}% Score is Calculated
+                </h3>
+              </div>
+              <div className="space-y-4 text-sm">
+                <div className="p-3 rounded-[var(--radius-md)]" style={{ background: "var(--color-card)" }}>
+                  <h4 className="font-bold text-xs uppercase tracking-widest text-[var(--color-muted)] mb-2">Step 1: Individual Scores</h4>
+                  <p className="text-[var(--color-muted)] mb-3 leading-relaxed">Each fruit rates how well the other matches their preferences:</p>
+                  <div className="font-mono text-xs space-y-1 text-[var(--color-muted)]">
+                    <div>{match.newFruitType} → {match.matchedFruitType}: <strong className="text-[var(--color-foreground)]">(matched / total) × 100</strong></div>
+                    <div>{match.matchedFruitType} → {match.newFruitType}: <strong className="text-[var(--color-foreground)]">(matched / total) × 100</strong></div>
                   </div>
                 </div>
-                <div>
-                  <h4 className="font-medium mb-2">Step 2: Mutual Score (Harmonic Mean)</h4>
-                  <p className="text-muted mb-2">Combines both scores to ensure mutual compatibility:</p>
-                  <div className="bg-white dark:bg-gray-900 rounded p-3">
-                    <div className="font-mono text-xs">
-                      Mutual Score = <span className="font-bold">2 × Score_A × Score_B / (Score_A + Score_B)</span>
-                    </div>
+                <div className="p-3 rounded-[var(--radius-md)]" style={{ background: "var(--color-card)" }}>
+                  <h4 className="font-bold text-xs uppercase tracking-widest text-[var(--color-muted)] mb-2">Step 2: Harmonic Mean</h4>
+                  <p className="text-[var(--color-muted)] mb-3 leading-relaxed">Combines both scores to ensure mutual compatibility:</p>
+                  <div className="font-mono text-xs text-[var(--color-foreground)]">
+                    Mutual = <strong>2 × Score_A × Score_B / (Score_A + Score_B)</strong>
                   </div>
-                  <p className="text-muted mt-2 text-xs italic">
-                    The harmonic mean ensures that both fruits must be compatible with each other.
-                    If one score is very low, the mutual score will also be low.
+                  <p className="text-[var(--color-muted)] mt-3 text-xs italic leading-relaxed">
+                    The harmonic mean ensures both fruits must be compatible. If one score is low, the mutual score stays low.
                   </p>
                 </div>
               </div>
@@ -267,168 +285,141 @@ export function MatchDetailsModal({ match, onClose }: MatchDetailsModalProps) {
 
             {/* Compatibility Breakdown */}
             <div>
-              <h3 className="text-lg font-semibold mb-3">Compatibility Breakdown</h3>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-1.5 h-5 rounded-full bg-[var(--color-pear)]" />
+                <h3 className="text-lg font-bold tracking-tight">Compatibility Breakdown</h3>
+              </div>
 
-              {/* New Fruit's Preferences vs Matched Fruit's Attributes */}
-              <div className="card mb-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-sm flex items-center gap-2">
-                    <span className="text-xl">{newFruitEmoji}</span>
-                    What {match.newFruitType} wants vs what {match.matchedFruitType} has
+              {/* New Fruit Preferences vs Matched Attributes */}
+              <div className="card mb-4 border-l-[var(--color-apple)]">
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="font-bold text-sm flex items-center gap-2">
+                    <span className="text-2xl">{newFruitEmoji}</span>
+                    <span>What <span className="capitalize">{match.newFruitType}</span> wants vs what <span className="capitalize">{match.matchedFruitType}</span> has</span>
                   </h4>
                   {newToMatched && (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted">{newToMatched.matched}/{newToMatched.total} matched</span>
-                      <span className={`px-2 py-1 rounded-full text-xs font-bold ${
-                        newToMatched.percentage >= 80
-                          ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                          : newToMatched.percentage >= 60
-                          ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300'
-                          : 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300'
-                      }`}>
-                        {newToMatched.percentage}%
-                      </span>
+                      <span className="text-xs font-mono text-[var(--color-muted)]">{newToMatched.matched}/{newToMatched.total}</span>
+                      <ScoreBadge score={newToMatched.percentage} />
                     </div>
                   )}
                 </div>
                 <div className="space-y-2 text-sm">
                   {newFruit.preferences.size && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Size preference: {newFruit.preferences.size.min ?? '?'} - {newFruit.preferences.size.max ?? '?'}</span>
-                      <span className={`font-medium ${checkMatch(matchedFruit.attributes.size, newFruit.preferences.size, 'range') ? 'text-green-600' : 'text-red-600'}`}>
-                        {matchedFruit.attributes.size ?? 'N/A'} {checkMatch(matchedFruit.attributes.size, newFruit.preferences.size, 'range') ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Size: ${newFruit.preferences.size.min ?? '?'} - ${newFruit.preferences.size.max ?? '?'}`}
+                      value={matchedFruit.attributes.size ?? 'N/A'}
+                      isMatch={checkMatch(matchedFruit.attributes.size, newFruit.preferences.size, 'range')}
+                    />
                   )}
                   {newFruit.preferences.weight && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Weight preference: {newFruit.preferences.weight.min ?? '?'} - {newFruit.preferences.weight.max ?? '?'}</span>
-                      <span className={`font-medium ${checkMatch(matchedFruit.attributes.weight, newFruit.preferences.weight, 'range') ? 'text-green-600' : 'text-red-600'}`}>
-                        {matchedFruit.attributes.weight ?? 'N/A'} {checkMatch(matchedFruit.attributes.weight, newFruit.preferences.weight, 'range') ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Weight: ${newFruit.preferences.weight.min ?? '?'} - ${newFruit.preferences.weight.max ?? '?'}`}
+                      value={matchedFruit.attributes.weight ?? 'N/A'}
+                      isMatch={checkMatch(matchedFruit.attributes.weight, newFruit.preferences.weight, 'range')}
+                    />
                   )}
                   {newFruit.preferences.shineFactor && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Shine preference: {Array.isArray(newFruit.preferences.shineFactor) ? newFruit.preferences.shineFactor.join(', ') : newFruit.preferences.shineFactor}</span>
-                      <span className={`font-medium ${checkMatch(matchedFruit.attributes.shineFactor, newFruit.preferences.shineFactor, 'array') ? 'text-green-600' : 'text-red-600'}`}>
-                        {matchedFruit.attributes.shineFactor ?? 'N/A'} {checkMatch(matchedFruit.attributes.shineFactor, newFruit.preferences.shineFactor, 'array') ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Shine: ${Array.isArray(newFruit.preferences.shineFactor) ? newFruit.preferences.shineFactor.join(', ') : newFruit.preferences.shineFactor}`}
+                      value={matchedFruit.attributes.shineFactor ?? 'N/A'}
+                      isMatch={checkMatch(matchedFruit.attributes.shineFactor, newFruit.preferences.shineFactor, 'array')}
+                    />
                   )}
                   {newFruit.preferences.hasStem !== undefined && newFruit.preferences.hasStem !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Stem preference: {newFruit.preferences.hasStem ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${matchedFruit.attributes.hasStem === newFruit.preferences.hasStem ? 'text-green-600' : 'text-red-600'}`}>
-                        {matchedFruit.attributes.hasStem ? 'Yes' : 'No'} {matchedFruit.attributes.hasStem === newFruit.preferences.hasStem ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Stem: ${newFruit.preferences.hasStem ? 'Yes' : 'No'}`}
+                      value={matchedFruit.attributes.hasStem !== undefined ? (matchedFruit.attributes.hasStem ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={matchedFruit.attributes.hasStem === newFruit.preferences.hasStem}
+                    />
                   )}
                   {newFruit.preferences.hasLeaf !== undefined && newFruit.preferences.hasLeaf !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Leaf preference: {newFruit.preferences.hasLeaf ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${matchedFruit.attributes.hasLeaf === newFruit.preferences.hasLeaf ? 'text-green-600' : 'text-red-600'}`}>
-                        {matchedFruit.attributes.hasLeaf ? 'Yes' : 'No'} {matchedFruit.attributes.hasLeaf === newFruit.preferences.hasLeaf ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Leaf: ${newFruit.preferences.hasLeaf ? 'Yes' : 'No'}`}
+                      value={matchedFruit.attributes.hasLeaf !== undefined ? (matchedFruit.attributes.hasLeaf ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={matchedFruit.attributes.hasLeaf === newFruit.preferences.hasLeaf}
+                    />
                   )}
                   {newFruit.preferences.hasWorm !== undefined && newFruit.preferences.hasWorm !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Worm preference: {newFruit.preferences.hasWorm ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${matchedFruit.attributes.hasWorm === newFruit.preferences.hasWorm ? 'text-green-600' : 'text-red-600'}`}>
-                        {matchedFruit.attributes.hasWorm ? 'Yes' : 'No'} {matchedFruit.attributes.hasWorm === newFruit.preferences.hasWorm ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Worm: ${newFruit.preferences.hasWorm ? 'Yes' : 'No'}`}
+                      value={matchedFruit.attributes.hasWorm !== undefined ? (matchedFruit.attributes.hasWorm ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={matchedFruit.attributes.hasWorm === newFruit.preferences.hasWorm}
+                    />
                   )}
                   {newFruit.preferences.hasChemicals !== undefined && newFruit.preferences.hasChemicals !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Chemicals preference: {newFruit.preferences.hasChemicals ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${matchedFruit.attributes.hasChemicals === newFruit.preferences.hasChemicals ? 'text-green-600' : 'text-red-600'}`}>
-                        {matchedFruit.attributes.hasChemicals ? 'Yes' : 'No'} {matchedFruit.attributes.hasChemicals === newFruit.preferences.hasChemicals ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Chemicals: ${newFruit.preferences.hasChemicals ? 'Yes' : 'No'}`}
+                      value={matchedFruit.attributes.hasChemicals !== undefined ? (matchedFruit.attributes.hasChemicals ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={matchedFruit.attributes.hasChemicals === newFruit.preferences.hasChemicals}
+                    />
                   )}
                 </div>
               </div>
 
-              {/* Matched Fruit's Preferences vs New Fruit's Attributes */}
-              <div className="card">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium text-sm flex items-center gap-2">
-                    <span className="text-xl">{matchedFruitEmoji}</span>
-                    What {match.matchedFruitType} wants vs what {match.newFruitType} has
+              {/* Matched Fruit Preferences vs New Attributes */}
+              <div className="card border-l-[var(--color-orange)]">
+                <div className="flex items-center justify-between mb-4">
+                  <h4 className="font-bold text-sm flex items-center gap-2">
+                    <span className="text-2xl">{matchedFruitEmoji}</span>
+                    <span>What <span className="capitalize">{match.matchedFruitType}</span> wants vs what <span className="capitalize">{match.newFruitType}</span> has</span>
                   </h4>
                   {matchedToNew && (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted">{matchedToNew.matched}/{matchedToNew.total} matched</span>
-                      <span className={`px-2 py-1 rounded-full text-xs font-bold ${
-                        matchedToNew.percentage >= 80
-                          ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                          : matchedToNew.percentage >= 60
-                          ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300'
-                          : 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300'
-                      }`}>
-                        {matchedToNew.percentage}%
-                      </span>
+                      <span className="text-xs font-mono text-[var(--color-muted)]">{matchedToNew.matched}/{matchedToNew.total}</span>
+                      <ScoreBadge score={matchedToNew.percentage} />
                     </div>
                   )}
                 </div>
                 <div className="space-y-2 text-sm">
                   {matchedFruit.preferences.size && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Size preference: {matchedFruit.preferences.size.min ?? '?'} - {matchedFruit.preferences.size.max ?? '?'}</span>
-                      <span className={`font-medium ${checkMatch(newFruit.attributes.size, matchedFruit.preferences.size, 'range') ? 'text-green-600' : 'text-red-600'}`}>
-                        {newFruit.attributes.size ?? 'N/A'} {checkMatch(newFruit.attributes.size, matchedFruit.preferences.size, 'range') ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Size: ${matchedFruit.preferences.size.min ?? '?'} - ${matchedFruit.preferences.size.max ?? '?'}`}
+                      value={newFruit.attributes.size ?? 'N/A'}
+                      isMatch={checkMatch(newFruit.attributes.size, matchedFruit.preferences.size, 'range')}
+                    />
                   )}
                   {matchedFruit.preferences.weight && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Weight preference: {matchedFruit.preferences.weight.min ?? '?'} - {matchedFruit.preferences.weight.max ?? '?'}</span>
-                      <span className={`font-medium ${checkMatch(newFruit.attributes.weight, matchedFruit.preferences.weight, 'range') ? 'text-green-600' : 'text-red-600'}`}>
-                        {newFruit.attributes.weight ?? 'N/A'} {checkMatch(newFruit.attributes.weight, matchedFruit.preferences.weight, 'range') ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Weight: ${matchedFruit.preferences.weight.min ?? '?'} - ${matchedFruit.preferences.weight.max ?? '?'}`}
+                      value={newFruit.attributes.weight ?? 'N/A'}
+                      isMatch={checkMatch(newFruit.attributes.weight, matchedFruit.preferences.weight, 'range')}
+                    />
                   )}
                   {matchedFruit.preferences.shineFactor && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Shine preference: {Array.isArray(matchedFruit.preferences.shineFactor) ? matchedFruit.preferences.shineFactor.join(', ') : matchedFruit.preferences.shineFactor}</span>
-                      <span className={`font-medium ${checkMatch(newFruit.attributes.shineFactor, matchedFruit.preferences.shineFactor, 'array') ? 'text-green-600' : 'text-red-600'}`}>
-                        {newFruit.attributes.shineFactor ?? 'N/A'} {checkMatch(newFruit.attributes.shineFactor, matchedFruit.preferences.shineFactor, 'array') ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Shine: ${Array.isArray(matchedFruit.preferences.shineFactor) ? matchedFruit.preferences.shineFactor.join(', ') : matchedFruit.preferences.shineFactor}`}
+                      value={newFruit.attributes.shineFactor ?? 'N/A'}
+                      isMatch={checkMatch(newFruit.attributes.shineFactor, matchedFruit.preferences.shineFactor, 'array')}
+                    />
                   )}
                   {matchedFruit.preferences.hasStem !== undefined && matchedFruit.preferences.hasStem !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Stem preference: {matchedFruit.preferences.hasStem ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${newFruit.attributes.hasStem === matchedFruit.preferences.hasStem ? 'text-green-600' : 'text-red-600'}`}>
-                        {newFruit.attributes.hasStem ? 'Yes' : 'No'} {newFruit.attributes.hasStem === matchedFruit.preferences.hasStem ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Stem: ${matchedFruit.preferences.hasStem ? 'Yes' : 'No'}`}
+                      value={newFruit.attributes.hasStem !== undefined ? (newFruit.attributes.hasStem ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={newFruit.attributes.hasStem === matchedFruit.preferences.hasStem}
+                    />
                   )}
                   {matchedFruit.preferences.hasLeaf !== undefined && matchedFruit.preferences.hasLeaf !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Leaf preference: {matchedFruit.preferences.hasLeaf ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${newFruit.attributes.hasLeaf === matchedFruit.preferences.hasLeaf ? 'text-green-600' : 'text-red-600'}`}>
-                        {newFruit.attributes.hasLeaf ? 'Yes' : 'No'} {newFruit.attributes.hasLeaf === matchedFruit.preferences.hasLeaf ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Leaf: ${matchedFruit.preferences.hasLeaf ? 'Yes' : 'No'}`}
+                      value={newFruit.attributes.hasLeaf !== undefined ? (newFruit.attributes.hasLeaf ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={newFruit.attributes.hasLeaf === matchedFruit.preferences.hasLeaf}
+                    />
                   )}
                   {matchedFruit.preferences.hasWorm !== undefined && matchedFruit.preferences.hasWorm !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Worm preference: {matchedFruit.preferences.hasWorm ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${newFruit.attributes.hasWorm === matchedFruit.preferences.hasWorm ? 'text-green-600' : 'text-red-600'}`}>
-                        {newFruit.attributes.hasWorm ? 'Yes' : 'No'} {newFruit.attributes.hasWorm === matchedFruit.preferences.hasWorm ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Worm: ${matchedFruit.preferences.hasWorm ? 'Yes' : 'No'}`}
+                      value={newFruit.attributes.hasWorm !== undefined ? (newFruit.attributes.hasWorm ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={newFruit.attributes.hasWorm === matchedFruit.preferences.hasWorm}
+                    />
                   )}
                   {matchedFruit.preferences.hasChemicals !== undefined && matchedFruit.preferences.hasChemicals !== null && (
-                    <div className="flex items-center justify-between p-2 rounded bg-gray-50 dark:bg-gray-800">
-                      <span className="text-muted">Chemicals preference: {matchedFruit.preferences.hasChemicals ? 'Yes' : 'No'}</span>
-                      <span className={`font-medium ${newFruit.attributes.hasChemicals === matchedFruit.preferences.hasChemicals ? 'text-green-600' : 'text-red-600'}`}>
-                        {newFruit.attributes.hasChemicals ? 'Yes' : 'No'} {newFruit.attributes.hasChemicals === matchedFruit.preferences.hasChemicals ? '✓' : '✗'}
-                      </span>
-                    </div>
+                    <PreferenceRow
+                      label={`Chemicals: ${matchedFruit.preferences.hasChemicals ? 'Yes' : 'No'}`}
+                      value={newFruit.attributes.hasChemicals !== undefined ? (newFruit.attributes.hasChemicals ? 'Yes' : 'No') : 'N/A'}
+                      isMatch={newFruit.attributes.hasChemicals === matchedFruit.preferences.hasChemicals}
+                    />
                   )}
                 </div>
               </div>
@@ -436,6 +427,17 @@ export function MatchDetailsModal({ match, onClose }: MatchDetailsModalProps) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function PreferenceRow({ label, value, isMatch }: { label: string; value: any; isMatch: boolean }) {
+  return (
+    <div className="flex items-center justify-between p-3 rounded-[var(--radius-sm)]" style={{ background: "var(--color-background)" }}>
+      <span className="text-[var(--color-muted)] font-medium">{label}</span>
+      <span className={`font-bold flex items-center gap-1.5 ${isMatch ? 'text-green-600' : 'text-red-600'}`}>
+        {value} <span className="text-lg">{isMatch ? '✓' : '✗'}</span>
+      </span>
     </div>
   );
 }

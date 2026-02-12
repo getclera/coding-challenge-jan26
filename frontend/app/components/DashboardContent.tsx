@@ -14,23 +14,38 @@ interface MetricCardProps {
   value: string | number;
   icon: string;
   description: string;
+  accentColor: string;
 }
 
-function MetricCard({ title, value, icon, description }: MetricCardProps) {
+function MetricCard({ title, value, icon, description, accentColor }: MetricCardProps) {
   return (
-    <div className="metric-card">
-      <div className="flex items-center justify-between">
-        <span className="text-2xl">{icon}</span>
-        <span className="text-xs uppercase tracking-wide text-muted">
+    <div
+      className="metric-card animate-fade-in"
+      style={{ borderLeftColor: accentColor }}
+    >
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs font-bold uppercase tracking-widest text-[var(--color-muted)]">
           {title}
         </span>
+        <span className="text-2xl">{icon}</span>
       </div>
-      <div className="mt-4">
-        <p className="text-3xl font-bold">{value}</p>
-        <p className="mt-1 text-sm text-muted">{description}</p>
-      </div>
+      <p className="text-4xl font-extrabold tracking-tight leading-none mt-2" style={{ color: accentColor }}>
+        {value}
+      </p>
+      <p className="mt-2 text-xs text-[var(--color-muted)] tracking-wide">{description}</p>
     </div>
   );
+}
+
+function ScoreBadge({ score }: { score: number }) {
+  const cls = score >= 90
+    ? "score-badge score-excellent"
+    : score >= 70
+    ? "score-badge score-good"
+    : score >= 50
+    ? "score-badge score-fair"
+    : "score-badge score-poor";
+  return <span className={cls}>{score}%</span>;
 }
 
 export function DashboardContent({ initialData }: DashboardContentProps) {
@@ -39,7 +54,6 @@ export function DashboardContent({ initialData }: DashboardContentProps) {
   const [selectedMatch, setSelectedMatch] = useState<any | null>(null);
 
   useEffect(() => {
-    // Fetch data every 1 second
     const interval = setInterval(async () => {
       try {
         setIsLoading(true);
@@ -60,145 +74,168 @@ export function DashboardContent({ initialData }: DashboardContentProps) {
       } finally {
         setIsLoading(false);
       }
-    }, 1000); // Poll every 1 second
+    }, 1000);
 
     return () => clearInterval(interval);
   }, []);
 
+  const distributionData = [
+    {
+      label: "90-100%",
+      count: data.recentMatches?.filter((m: any) => m.mutualScore >= 90).length || 0,
+      color: "#059669",
+      bg: "rgba(5, 150, 105, 0.12)",
+    },
+    {
+      label: "70-89%",
+      count: data.recentMatches?.filter((m: any) => m.mutualScore >= 70 && m.mutualScore < 90).length || 0,
+      color: "#ca8a04",
+      bg: "rgba(202, 138, 4, 0.12)",
+    },
+    {
+      label: "50-69%",
+      count: data.recentMatches?.filter((m: any) => m.mutualScore >= 50 && m.mutualScore < 70).length || 0,
+      color: "#ea580c",
+      bg: "rgba(234, 88, 12, 0.12)",
+    },
+    {
+      label: "< 50%",
+      count: data.recentMatches?.filter((m: any) => m.mutualScore < 50).length || 0,
+      color: "#dc2626",
+      bg: "rgba(220, 38, 38, 0.12)",
+    },
+  ];
+
+  const totalForDist = Math.max(data.recentMatches?.length || 1, 1);
+
   return (
     <>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard
-          title="Total Apples"
+          title="Apples"
           value={data.metrics.totalApples}
           icon="🍎"
           description="Apples in the system"
+          accentColor="var(--color-apple)"
         />
         <MetricCard
-          title="Total Oranges"
+          title="Oranges"
           value={data.metrics.totalOranges}
           icon="🍊"
           description="Oranges in the system"
+          accentColor="var(--color-orange)"
         />
         <MetricCard
-          title="Total Matches"
+          title="Matches"
           value={data.metrics.totalMatches}
           icon="🍐"
           description="Successful matches"
+          accentColor="var(--color-pear)"
         />
         <MetricCard
-          title="Avg Match Score"
+          title="Avg Score"
           value={`${data.metrics.successRate}%`}
           icon="📊"
           description="Average compatibility"
+          accentColor="var(--color-primary)"
         />
       </div>
 
-      <div className="mt-8">
-        <h3 className="mb-4 text-lg font-semibold">Recent Matches</h3>
+      {/* Recent Matches */}
+      <div className="mt-10">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-1.5 h-5 rounded-full bg-[var(--color-apple)]" />
+          <h3 className="text-lg font-bold tracking-tight">Recent Matches</h3>
+        </div>
         <RecentMatchesTable matches={data.recentMatches || []} />
       </div>
 
       {/* Analytics Section */}
-      <div className="mt-8">
-        <h3 className="mb-4 text-lg font-semibold">Match Quality Insights</h3>
+      <div className="mt-10">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="w-1.5 h-5 rounded-full bg-[var(--color-orange)]" />
+          <h3 className="text-lg font-bold tracking-tight">Match Quality Insights</h3>
+        </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div className="card">
-            <h4 className="mb-4 font-semibold">Compatibility Distribution</h4>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3">
-                <div className="w-32 text-sm text-muted">90-100%</div>
-                <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-6 overflow-hidden">
-                  <div className="bg-green-500 h-full flex items-center justify-end pr-2 text-xs text-white font-semibold" style={{width: `${(data.recentMatches?.filter((m: any) => m.mutualScore >= 90).length || 0) / Math.max(data.recentMatches?.length || 1, 1) * 100}%`}}>
-                    {data.recentMatches?.filter((m: any) => m.mutualScore >= 90).length || 0}
+          {/* Distribution */}
+          <div className="card" style={{ borderLeftColor: "var(--color-orange)" }}>
+            <h4 className="font-bold text-sm uppercase tracking-widest text-[var(--color-muted)] mb-5">Compatibility Distribution</h4>
+            <div className="space-y-4">
+              {distributionData.map((d) => (
+                <div key={d.label} className="flex items-center gap-3">
+                  <div className="w-16 text-xs font-mono font-bold" style={{ color: d.color }}>{d.label}</div>
+                  <div className="flex-1 rounded-[var(--radius-sm)] h-7 overflow-hidden" style={{ background: d.bg }}>
+                    <div
+                      className="h-full flex items-center justify-end pr-2.5 text-xs font-extrabold text-white rounded-[var(--radius-sm)] transition-all duration-500"
+                      style={{
+                        width: `${Math.max((d.count / totalForDist) * 100, d.count > 0 ? 12 : 0)}%`,
+                        background: d.color,
+                      }}
+                    >
+                      {d.count > 0 && d.count}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-32 text-sm text-muted">70-89%</div>
-                <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-6 overflow-hidden">
-                  <div className="bg-yellow-500 h-full flex items-center justify-end pr-2 text-xs text-white font-semibold" style={{width: `${(data.recentMatches?.filter((m: any) => m.mutualScore >= 70 && m.mutualScore < 90).length || 0) / Math.max(data.recentMatches?.length || 1, 1) * 100}%`}}>
-                    {data.recentMatches?.filter((m: any) => m.mutualScore >= 70 && m.mutualScore < 90).length || 0}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-32 text-sm text-muted">50-69%</div>
-                <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-6 overflow-hidden">
-                  <div className="bg-orange-500 h-full flex items-center justify-end pr-2 text-xs text-white font-semibold" style={{width: `${(data.recentMatches?.filter((m: any) => m.mutualScore >= 50 && m.mutualScore < 70).length || 0) / Math.max(data.recentMatches?.length || 1, 1) * 100}%`}}>
-                    {data.recentMatches?.filter((m: any) => m.mutualScore >= 50 && m.mutualScore < 70).length || 0}
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="w-32 text-sm text-muted">Below 50%</div>
-                <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-6 overflow-hidden">
-                  <div className="bg-red-500 h-full flex items-center justify-end pr-2 text-xs text-white font-semibold" style={{width: `${(data.recentMatches?.filter((m: any) => m.mutualScore < 50).length || 0) / Math.max(data.recentMatches?.length || 1, 1) * 100}%`}}>
-                    {data.recentMatches?.filter((m: any) => m.mutualScore < 50).length || 0}
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
-            <p className="mt-4 text-sm text-muted">
-              Showing distribution across {data.recentMatches?.length || 0} recent matches
+            <p className="mt-5 text-xs text-[var(--color-muted)] font-mono tracking-wide">
+              {data.recentMatches?.length || 0} recent matches analyzed
             </p>
           </div>
-          <div className="card">
-            <h4 className="mb-4 font-semibold">Top Matches</h4>
-            <div className="space-y-2">
+
+          {/* Top Matches */}
+          <div className="card" style={{ borderLeftColor: "var(--color-pear)" }}>
+            <h4 className="font-bold text-sm uppercase tracking-widest text-[var(--color-muted)] mb-5">Top Matches</h4>
+            <div className="space-y-2.5">
               {data.recentMatches?.sort((a: any, b: any) => b.mutualScore - a.mutualScore).slice(0, 5).map((match: any, idx: number) => {
-                const newFruitEmoji = match.newFruitType === 'apple' ? '🍎' : match.newFruitType === 'orange' ? '🍊' : '🍐';
-                const matchedFruitEmoji = match.matchedFruitType === 'apple' ? '🍎' : match.matchedFruitType === 'orange' ? '🍊' : '🍐';
+                const newEmoji = match.newFruitType === 'apple' ? '\u{1F34E}' : match.newFruitType === 'orange' ? '\u{1F34A}' : '\u{1F350}';
+                const matchedEmoji = match.matchedFruitType === 'apple' ? '\u{1F34E}' : match.matchedFruitType === 'orange' ? '\u{1F34A}' : '\u{1F350}';
                 const shortNewId = match.newFruitId.split(':')[1]?.substring(0, 6) || match.newFruitId.substring(0, 6);
                 const shortMatchedId = match.matchedFruitId.split(':')[1]?.substring(0, 6) || match.matchedFruitId.substring(0, 6);
 
                 return (
                   <div
                     key={match.id}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition-all"
+                    className="flex items-center justify-between p-3 rounded-[var(--radius-md)] border border-[var(--color-border)] cursor-pointer transition-all duration-200 hover:shadow-[var(--shadow-md)] hover:border-[var(--color-primary)] group"
+                    style={{ background: "var(--color-card)" }}
                     onClick={() => setSelectedMatch(match)}
                   >
                     {/* Rank */}
-                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-600">
-                      <span className="text-xs font-bold text-gray-600 dark:text-gray-400">#{idx + 1}</span>
+                    <div className="flex items-center justify-center w-7 h-7 rounded-full font-mono text-xs font-extrabold"
+                      style={{
+                        background: idx === 0 ? "var(--color-primary)" : "var(--color-border)",
+                        color: idx === 0 ? "#fffdf8" : "var(--color-muted)",
+                      }}
+                    >
+                      {idx + 1}
                     </div>
 
                     {/* Match Info */}
                     <div className="flex items-center gap-2 flex-1 ml-3">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xl">{newFruitEmoji}</span>
+                        <span className="text-xl">{newEmoji}</span>
                         <div className="flex flex-col">
-                          <span className="text-xs font-medium capitalize">{match.newFruitType}</span>
-                          <code className="text-[10px] text-muted">{shortNewId}</code>
+                          <span className="text-xs font-bold capitalize">{match.newFruitType}</span>
+                          <code className="text-[10px] text-[var(--color-muted)] font-mono">{shortNewId}</code>
                         </div>
                       </div>
 
-                      <span className="text-base mx-1">💕</span>
+                      <span className="text-sm mx-1 text-[var(--color-muted)] group-hover:text-[var(--color-apple)] transition-colors">&hearts;</span>
 
                       <div className="flex items-center gap-1.5">
-                        <span className="text-xl">{matchedFruitEmoji}</span>
+                        <span className="text-xl">{matchedEmoji}</span>
                         <div className="flex flex-col">
-                          <span className="text-xs font-medium capitalize">{match.matchedFruitType}</span>
-                          <code className="text-[10px] text-muted">{shortMatchedId}</code>
+                          <span className="text-xs font-bold capitalize">{match.matchedFruitType}</span>
+                          <code className="text-[10px] text-[var(--color-muted)] font-mono">{shortMatchedId}</code>
                         </div>
                       </div>
                     </div>
 
                     {/* Score */}
-                    <div className={`px-3 py-1 rounded-full font-bold text-sm ${
-                      match.mutualScore >= 90
-                        ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                        : match.mutualScore >= 70
-                        ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300'
-                        : match.mutualScore >= 50
-                        ? 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300'
-                        : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300'
-                    }`}>
-                      {match.mutualScore}%
-                    </div>
+                    <ScoreBadge score={match.mutualScore} />
                   </div>
                 );
-              }) || <p className="text-sm text-muted">No matches yet</p>}
+              }) || <p className="text-sm text-[var(--color-muted)]">No matches yet</p>}
             </div>
           </div>
         </div>
