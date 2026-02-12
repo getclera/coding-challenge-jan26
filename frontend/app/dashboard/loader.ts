@@ -1,44 +1,51 @@
 import type { MatchMetrics } from "./page";
 
-// =============================================================================
-// ⚠️  DISCLAIMER
-// =============================================================================
-// This loader is EXAMPLE SCAFFOLDING. You should:
-// - Define your own data types based on your solution
-// - Implement actual database queries to SurrealDB
-// - Add whatever data fetching logic your dashboard needs
-//
-// The structure here is just one possible approach - feel free to do
-// something completely different!
-// =============================================================================
-
 export interface DashboardData {
   metrics: MatchMetrics;
-  // Add whatever your dashboard needs!
+  recentMatches?: Array<{
+    id: string;
+    newFruitId: string;
+    newFruitType: string;
+    matchedFruitId: string;
+    matchedFruitType: string;
+    mutualScore: number;
+    createdAt: string;
+  }>;
 }
 
-/**
- * Server-side data loader for the dashboard page.
- *
- * ⚠️ This is placeholder code! Replace with your actual implementation.
- *
- * This function runs on the server and can:
- * - Query SurrealDB directly
- * - Call edge functions
- * - Access server-only resources
- */
 export async function getDashboardData(): Promise<DashboardData> {
-  // Simulate network delay for loading state demo
-  await new Promise((resolve) => setTimeout(resolve, 500));
+  try {
+    const response = await fetch("http://127.0.0.1:54321/functions/v1/analytics", {
+      cache: "no-store",
+    });
 
-  // TODO: Replace with actual SurrealDB or supabase queries
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
 
-  const metrics: MatchMetrics = {
-    totalApples: 0,
-    totalOranges: 0,
-    totalMatches: 0,
-    successRate: 0,
-  };
+    const data = await response.json();
 
-  return { metrics };
+    const metrics: MatchMetrics = {
+      totalApples: data.totalApples || 0,
+      totalOranges: data.totalOranges || 0,
+      totalMatches: data.totalMatches || 0,
+      successRate: data.avgMatchScore || 0,
+    };
+
+    return {
+      metrics,
+      recentMatches: data.recentMatches || [],
+    };
+  } catch (error) {
+    console.error("Error fetching dashboard data:", error);
+    return {
+      metrics: {
+        totalApples: 0,
+        totalOranges: 0,
+        totalMatches: 0,
+        successRate: 0,
+      },
+      recentMatches: [],
+    };
+  }
 }
