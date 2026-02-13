@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
           id, attributes, communication, createdAt,
           array::len(messages) AS messageCount,
           messages[array::len(messages) - 1] AS lastMessage,
-          count(->matched_with) AS matchCount
+          count(->matched_with) + count(<-matched_with) AS matchCount
         FROM apple ORDER BY createdAt DESC
       `);
     }
@@ -35,7 +35,7 @@ Deno.serve(async (req) => {
           id, attributes, communication, createdAt,
           array::len(messages) AS messageCount,
           messages[array::len(messages) - 1] AS lastMessage,
-          count(<-matched_with) AS matchCount
+          count(->matched_with) + count(<-matched_with) AS matchCount
         FROM orange ORDER BY createdAt DESC
       `);
     }
