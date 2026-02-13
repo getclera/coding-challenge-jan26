@@ -6,6 +6,7 @@ import {
   type FruitPreview,
   type Message,
   type ConversationData,
+  type View,
 } from "@/lib/store";
 import {
   fetchFruits,
@@ -13,6 +14,7 @@ import {
   startNewConversation,
 } from "@/lib/api";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import AnalyticsView from "@/components/AnalyticsView";
 
 function fruitLabel(id: string): string {
   const colonIdx = id.indexOf(":");
@@ -35,6 +37,7 @@ export default function DashboardPage() {
     selectedFruitId,
     conversation,
     fruitType,
+    view,
     isStreaming,
     streamingContent,
     error,
@@ -42,6 +45,7 @@ export default function DashboardPage() {
     selectFruit,
     setConversation,
     setFruitType,
+    setView,
     setStreaming,
     appendToken,
     resetStream,
@@ -170,79 +174,119 @@ export default function DashboardPage() {
     <div className="flex h-screen flex-col">
       <Header
         fruitType={fruitType}
+        view={view}
         onToggle={setFruitType}
+        onViewChange={setView}
         onNewConversation={handleNewConversation}
         isStreaming={isStreaming}
       />
-      <div className="flex flex-1 overflow-hidden">
-        <FruitSidebar
-          fruits={fruits}
-          selectedId={selectedFruitId}
-          onSelect={handleSelectFruit}
-          isStreaming={isStreaming}
-        />
-        <ChatView
-          conversation={conversation}
-          streamingContent={streamingContent}
-          isStreaming={isStreaming}
-          error={error}
-        />
-      </div>
+      {view === "chat" ? (
+        <div className="flex flex-1 overflow-hidden">
+          <FruitSidebar
+            fruits={fruits}
+            selectedId={selectedFruitId}
+            onSelect={handleSelectFruit}
+            isStreaming={isStreaming}
+          />
+          <ChatView
+            conversation={conversation}
+            streamingContent={streamingContent}
+            isStreaming={isStreaming}
+            error={error}
+          />
+        </div>
+      ) : (
+        <AnalyticsView />
+      )}
     </div>
   );
 }
 
 function Header({
   fruitType,
+  view,
   onToggle,
+  onViewChange,
   onNewConversation,
   isStreaming,
 }: {
   fruitType: "apple" | "orange";
+  view: View;
   onToggle: (type: "apple" | "orange") => void;
+  onViewChange: (view: View) => void;
   onNewConversation: () => void;
   isStreaming: boolean;
 }) {
   return (
     <header className="flex items-center justify-between border-b border-border bg-card px-6 py-3">
-      <h1 className="text-lg font-bold tracking-tight">
-        Fruit Matchmaking
-      </h1>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
+        <h1 className="text-lg font-bold tracking-tight">
+          Fruit Matchmaking
+        </h1>
         <div className="flex rounded-lg border border-border overflow-hidden">
           <button
-            onClick={() => onToggle("apple")}
+            onClick={() => onViewChange("chat")}
             className={cn(
-              "px-4 py-1.5 text-sm font-medium transition-colors",
-              fruitType === "apple"
-                ? "bg-apple text-white"
+              "px-3 py-1.5 text-sm font-medium transition-colors",
+              view === "chat"
+                ? "bg-primary text-white"
                 : "bg-card hover:bg-[var(--color-card-hover)]"
             )}
           >
-            {"\uD83C\uDF4E"} Apples
+            Chat
           </button>
           <button
-            onClick={() => onToggle("orange")}
+            onClick={() => onViewChange("analytics")}
             className={cn(
-              "px-4 py-1.5 text-sm font-medium transition-colors",
-              fruitType === "orange"
-                ? "bg-orange text-white"
+              "px-3 py-1.5 text-sm font-medium transition-colors",
+              view === "analytics"
+                ? "bg-primary text-white"
                 : "bg-card hover:bg-[var(--color-card-hover)]"
             )}
           >
-            {"\uD83C\uDF4A"} Oranges
+            Analytics
           </button>
         </div>
-        <button
-          onClick={onNewConversation}
-          disabled={isStreaming}
-          className={cn(
-            "btn-primary",
-            isStreaming && "opacity-50 cursor-not-allowed"
-          )}
-        >
-          {isStreaming ? "Creating\u2026" : "+ New Conversation"}
-        </button>
+      </div>
+      <div className="flex items-center gap-3">
+        {view === "chat" && (
+          <>
+            <div className="flex rounded-lg border border-border overflow-hidden">
+              <button
+                onClick={() => onToggle("apple")}
+                className={cn(
+                  "px-4 py-1.5 text-sm font-medium transition-colors",
+                  fruitType === "apple"
+                    ? "bg-apple text-white"
+                    : "bg-card hover:bg-[var(--color-card-hover)]"
+                )}
+              >
+                {"\uD83C\uDF4E"} Apples
+              </button>
+              <button
+                onClick={() => onToggle("orange")}
+                className={cn(
+                  "px-4 py-1.5 text-sm font-medium transition-colors",
+                  fruitType === "orange"
+                    ? "bg-orange text-white"
+                    : "bg-card hover:bg-[var(--color-card-hover)]"
+                )}
+              >
+                {"\uD83C\uDF4A"} Oranges
+              </button>
+            </div>
+            <button
+              onClick={onNewConversation}
+              disabled={isStreaming}
+              className={cn(
+                "btn-primary",
+                isStreaming && "opacity-50 cursor-not-allowed"
+              )}
+            >
+              {isStreaming ? "Creating\u2026" : "+ New Conversation"}
+            </button>
+          </>
+        )}
       </div>
     </header>
   );
