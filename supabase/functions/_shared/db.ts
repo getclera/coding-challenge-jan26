@@ -1,4 +1,12 @@
-const SURREAL_URL = "http://localhost:8000";
+function getEnv(key: string): string | undefined {
+  try {
+    return (globalThis as any).Deno?.env?.get(key);
+  } catch {
+    return (globalThis as any).process?.env?.[key];
+  }
+}
+
+const SURREAL_URL = getEnv("SURREALDB_URL") ?? "http://localhost:8000";
 const SURREAL_NS = "matchmaking";
 const SURREAL_DB = "matchmaking";
 const SURREAL_USER = "root";
