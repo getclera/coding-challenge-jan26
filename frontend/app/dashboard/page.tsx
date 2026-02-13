@@ -15,7 +15,10 @@ import {
 import { cn, formatRelativeTime } from "@/lib/utils";
 
 function fruitLabel(id: string): string {
-  const [type, rawId] = id.split(":");
+  const colonIdx = id.indexOf(":");
+  if (colonIdx === -1) return id;
+  const type = id.slice(0, colonIdx);
+  const rawId = id.slice(colonIdx + 1);
   const label = type === "apple" ? "Apple" : "Orange";
   const shortId =
     rawId.length > 8 ? rawId.slice(0, 6) + "\u2026" : rawId;
