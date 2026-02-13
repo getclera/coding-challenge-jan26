@@ -6,6 +6,7 @@ import {
   Bar,
   XAxis,
   YAxis,
+  ZAxis,
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
@@ -46,6 +47,60 @@ function scoreColor(score: number): string {
   if (score >= 0.8) return "var(--color-pear)";
   if (score >= 0.5) return "var(--color-orange)";
   return "var(--color-apple)";
+}
+
+const tooltipContentStyle = {
+  background: "var(--color-card)",
+  border: "1px solid var(--color-border)",
+  borderRadius: "var(--radius-md)",
+  fontSize: 12,
+  color: "var(--color-foreground)",
+};
+
+const tooltipLabelStyle = { color: "var(--color-foreground)" };
+const tooltipItemStyle = { color: "var(--color-muted)" };
+
+interface ClusteredPoint {
+  seekerToCandidate: number;
+  candidateToSeeker: number;
+  mutualScore: number;
+  count: number;
+}
+
+function clusterPoints(
+  data: AnalyticsData["scatterData"],
+  threshold = 0.04
+): ClusteredPoint[] {
+  const used = new Set<number>();
+  const clusters: ClusteredPoint[] = [];
+
+  for (let i = 0; i < data.length; i++) {
+    if (used.has(i)) continue;
+    const group = [data[i]];
+    used.add(i);
+
+    for (let j = i + 1; j < data.length; j++) {
+      if (used.has(j)) continue;
+      const dx = data[i].seekerToCandidate - data[j].seekerToCandidate;
+      const dy = data[i].candidateToSeeker - data[j].candidateToSeeker;
+      if (Math.sqrt(dx * dx + dy * dy) < threshold) {
+        group.push(data[j]);
+        used.add(j);
+      }
+    }
+
+    clusters.push({
+      seekerToCandidate:
+        group.reduce((s, p) => s + p.seekerToCandidate, 0) / group.length,
+      candidateToSeeker:
+        group.reduce((s, p) => s + p.candidateToSeeker, 0) / group.length,
+      mutualScore:
+        group.reduce((s, p) => s + p.mutualScore, 0) / group.length,
+      count: group.length,
+    });
+  }
+
+  return clusters;
 }
 
 export default function AnalyticsView() {
@@ -123,7 +178,7 @@ export default function AnalyticsView() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card">
-          <h3 className="font-medium mb-4">Score Distribution</h3>
+          <h3 className="font-medium mb-4">Match Score Distribution</h3>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={data.distribution}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -139,14 +194,7 @@ export default function AnalyticsView() {
                 tick={{ fontSize: 11, fill: "var(--color-muted)" }}
                 allowDecimals={false}
               />
-              <Tooltip
-                contentStyle={{
-                  background: "var(--color-card)",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "var(--radius-md)",
-                  fontSize: 12,
-                }}
-              />
+              <Tooltip contentStyle={tooltipContentStyle} labelStyle={tooltipLabelStyle} itemStyle={tooltipItemStyle} />
               <Bar dataKey="count" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -156,65 +204,81 @@ export default function AnalyticsView() {
           <h3 className="font-medium mb-4">
             Bidirectional Satisfaction
           </h3>
-          <ResponsiveContainer width="100%" height={260}>
-            <ScatterChart>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-              <XAxis
-                dataKey="seekerToCandidate"
-                name="Seeker→Candidate"
-                domain={[0, 1]}
-                tick={{ fontSize: 11, fill: "var(--color-muted)" }}
-                label={{
-                  value: "Seeker \u2192 Candidate",
-                  position: "insideBottom",
-                  offset: -5,
-                  style: { fontSize: 11, fill: "var(--color-muted)" },
-                }}
-              />
-              <YAxis
-                dataKey="candidateToSeeker"
-                name="Candidate→Seeker"
-                domain={[0, 1]}
-                tick={{ fontSize: 11, fill: "var(--color-muted)" }}
-                label={{
-                  value: "Candidate \u2192 Seeker",
-                  angle: -90,
-                  position: "insideLeft",
-                  style: { fontSize: 11, fill: "var(--color-muted)" },
-                }}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: "var(--color-card)",
-                  border: "1px solid var(--color-border)",
-                  borderRadius: "var(--radius-md)",
-                  fontSize: 12,
-                }}
-                formatter={(value) => `${(Number(value) * 100).toFixed(1)}%`}
-              />
-              <Scatter data={data.scatterData}>
-                {data.scatterData.map((entry, i) => (
-                  <Cell
-                    key={i}
-                    fill={scoreColor(entry.mutualScore)}
-                    fillOpacity={0.7}
+          {(() => {
+            const clustered = clusterPoints(data.scatterData);
+            return (
+              <ResponsiveContainer width="100%" height={280}>
+                <ScatterChart margin={{ top: 15, right: 25, bottom: 20, left: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
+                  <XAxis
+                    type="number"
+                    dataKey="seekerToCandidate"
+                    name="Seeker→Candidate"
+                    domain={[0, 1.05]}
+                    tickCount={6}
+                    tickFormatter={(v) => v <= 1 ? `${(v * 100).toFixed(0)}%` : ""}
+                    tick={{ fontSize: 11, fill: "var(--color-muted)" }}
+                    label={{
+                      value: "Seeker \u2192 Candidate",
+                      position: "insideBottom",
+                      offset: -10,
+                      style: { fontSize: 11, fill: "var(--color-muted)" },
+                    }}
                   />
-                ))}
-              </Scatter>
-            </ScatterChart>
-          </ResponsiveContainer>
+                  <YAxis
+                    type="number"
+                    dataKey="candidateToSeeker"
+                    name="Candidate→Seeker"
+                    domain={[0, 1.05]}
+                    tickCount={6}
+                    tickFormatter={(v) => v <= 1 ? `${(v * 100).toFixed(0)}%` : ""}
+                    tick={{ fontSize: 11, fill: "var(--color-muted)" }}
+                    label={{
+                      value: "Candidate \u2192 Seeker",
+                      angle: -90,
+                      position: "insideLeft",
+                      offset: 0,
+                      style: { fontSize: 11, fill: "var(--color-muted)" },
+                    }}
+                  />
+                  <ZAxis type="number" dataKey="count" range={[60, 400]} />
+                  <Tooltip
+                    contentStyle={tooltipContentStyle}
+                    labelStyle={tooltipLabelStyle}
+                    itemStyle={tooltipItemStyle}
+                    formatter={(value, name) => {
+                      if (name === "count") return [value, "Points"];
+                      return [`${(Number(value) * 100).toFixed(1)}%`, name];
+                    }}
+                  />
+                  <Scatter data={clustered}>
+                    {clustered.map((entry, i) => (
+                      <Cell
+                        key={i}
+                        fill={scoreColor(entry.mutualScore)}
+                        fillOpacity={0.45}
+                        stroke={scoreColor(entry.mutualScore)}
+                        strokeOpacity={0.8}
+                        strokeWidth={1.5}
+                      />
+                    ))}
+                  </Scatter>
+                </ScatterChart>
+              </ResponsiveContainer>
+            );
+          })()}
         </div>
 
-        <div className="card lg:col-span-2">
+        <div className="card">
           <h3 className="font-medium mb-4">
-            Preference Fulfillment by Criterion
+            Preference Fulfillment
           </h3>
           {fulfillmentData.length === 0 ? (
             <p className="text-sm text-muted text-center py-8">
               No preference data available yet
             </p>
           ) : (
-            <ResponsiveContainer width="100%" height={260}>
+            <ResponsiveContainer width="100%" height={200}>
               <BarChart data={fulfillmentData} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                 <XAxis
@@ -230,12 +294,9 @@ export default function AnalyticsView() {
                   tick={{ fontSize: 12, fill: "var(--color-muted)" }}
                 />
                 <Tooltip
-                  contentStyle={{
-                    background: "var(--color-card)",
-                    border: "1px solid var(--color-border)",
-                    borderRadius: "var(--radius-md)",
-                    fontSize: 12,
-                  }}
+                  contentStyle={tooltipContentStyle}
+                  labelStyle={tooltipLabelStyle}
+                  itemStyle={tooltipItemStyle}
                   formatter={(value, _name, props) => {
                     const p = props?.payload as { specified?: number; fulfilled?: number } | undefined;
                     return [`${value}% (${p?.fulfilled ?? 0}/${p?.specified ?? 0})`, "Fulfillment"];
