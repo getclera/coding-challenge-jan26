@@ -1,178 +1,74 @@
 import { create } from "zustand";
-import { devtools, persist } from "zustand/middleware";
 
-// =============================================================================
-// ⚠️  DISCLAIMER
-// =============================================================================
-// This store structure is just a STARTING POINT. Feel free to:
-// - Completely redesign the state shape
-// - Remove types/fields that don't fit your solution
-// - Add your own types and actions
-// - Use a different state management approach entirely
-//
-// The types below are examples based on what we imagined - your implementation
-// may look completely different, and that's great!
-// =============================================================================
-
-// =============================================================================
-// TYPES (Examples - modify or replace these!)
-// =============================================================================
-
-export interface Apple {
+export interface FruitPreview {
   id: string;
-  name: string;
   attributes: Record<string, unknown>;
-  preferences: Record<string, unknown>;
-  createdAt: Date;
+  communication: { attributes: string; preferences: string };
+  createdAt: string;
+  lastMessage?: { role: string; content: string; timestamp: string };
+  messageCount: number;
+  matchCount: number;
 }
 
-export interface Orange {
-  id: string;
-  name: string;
-  attributes: Record<string, unknown>;
-  preferences: Record<string, unknown>;
-  createdAt: Date;
-}
-
-export interface Match {
-  id: string;
-  appleId: string;
-  orangeId: string;
-  score: number;
-  status: "pending" | "confirmed" | "rejected";
-  createdAt: Date;
-}
-
-export interface Conversation {
-  id: string;
-  type: "apple" | "orange";
-  fruitId: string;
-  messages: ConversationMessage[];
-  status: "active" | "completed" | "error";
-  createdAt: Date;
-}
-
-export interface ConversationMessage {
-  id: string;
-  role: "system" | "user" | "assistant";
+export interface Message {
+  role: "user" | "assistant" | "system";
   content: string;
-  timestamp: Date;
+  timestamp: string;
 }
 
-// =============================================================================
-// STORE STATE
-// =============================================================================
+export interface ConversationData {
+  id: string;
+  attributes: Record<string, unknown>;
+  communication: { attributes: string; preferences: string };
+  messages: Message[];
+  createdAt: string;
+}
 
-interface MatchmakingState {
-  // Data
-  apples: Apple[];
-  oranges: Orange[];
-  matches: Match[];
-  conversations: Conversation[];
+export type View = "chat" | "analytics";
 
-  // UI State
-  activeConversationId: string | null;
-  isLoading: boolean;
+interface State {
+  fruits: FruitPreview[];
+  selectedFruitId: string | null;
+  conversation: ConversationData | null;
+  fruitType: "apple" | "orange";
+  view: View;
+  isStreaming: boolean;
+  streamingContent: string;
   error: string | null;
-
-  // Actions
-  setApples: (apples: Apple[]) => void;
-  setOranges: (oranges: Orange[]) => void;
-  addMatch: (match: Match) => void;
-  setActiveConversation: (id: string | null) => void;
-  addConversation: (conversation: Conversation) => void;
-  addMessageToConversation: (
-    conversationId: string,
-    message: ConversationMessage
-  ) => void;
-  setLoading: (isLoading: boolean) => void;
-  setError: (error: string | null) => void;
-  reset: () => void;
 }
 
-// =============================================================================
-// INITIAL STATE
-// =============================================================================
+interface Actions {
+  setFruits: (fruits: FruitPreview[]) => void;
+  selectFruit: (id: string | null) => void;
+  setConversation: (conv: ConversationData | null) => void;
+  setFruitType: (type: "apple" | "orange") => void;
+  setView: (view: View) => void;
+  setStreaming: (streaming: boolean) => void;
+  appendToken: (token: string) => void;
+  resetStream: () => void;
+  setError: (error: string | null) => void;
+  addFruit: (fruit: FruitPreview) => void;
+}
 
-const initialState = {
-  apples: [],
-  oranges: [],
-  matches: [],
-  conversations: [],
-  activeConversationId: null,
-  isLoading: false,
+export const useStore = create<State & Actions>()((set) => ({
+  fruits: [],
+  selectedFruitId: null,
+  conversation: null,
+  fruitType: "apple",
+  view: "chat",
+  isStreaming: false,
+  streamingContent: "",
   error: null,
-};
 
-// =============================================================================
-// STORE
-// =============================================================================
-
-export const useMatchmakingStore = create<MatchmakingState>()(
-  devtools(
-    persist(
-      (set) => ({
-        ...initialState,
-
-        setApples: (apples) => set({ apples }),
-
-        setOranges: (oranges) => set({ oranges }),
-
-        addMatch: (match) =>
-          set((state) => ({
-            matches: [...state.matches, match],
-          })),
-
-        setActiveConversation: (id) => set({ activeConversationId: id }),
-
-        addConversation: (conversation) =>
-          set((state) => ({
-            conversations: [...state.conversations, conversation],
-          })),
-
-        addMessageToConversation: (conversationId, message) =>
-          set((state) => ({
-            conversations: state.conversations.map((conv) =>
-              conv.id === conversationId
-                ? { ...conv, messages: [...conv.messages, message] }
-                : conv
-            ),
-          })),
-
-        setLoading: (isLoading) => set({ isLoading }),
-
-        setError: (error) => set({ error }),
-
-        reset: () => set(initialState),
-      }),
-      {
-        name: "matchmaking-storage",
-        // Only persist specific fields
-        partialize: (state) => ({
-          conversations: state.conversations,
-          matches: state.matches,
-        }),
-      }
-    ),
-    { name: "MatchmakingStore" }
-  )
-);
-
-// =============================================================================
-// SELECTORS
-// =============================================================================
-
-// Example selectors for computed values
-export const selectActiveConversation = (state: MatchmakingState) =>
-  state.conversations.find((c) => c.id === state.activeConversationId);
-
-export const selectMatchCount = (state: MatchmakingState) =>
-  state.matches.length;
-
-export const selectSuccessRate = (state: MatchmakingState) => {
-  const confirmed = state.matches.filter((m) => m.status === "confirmed").length;
-  return state.matches.length > 0
-    ? Math.round((confirmed / state.matches.length) * 100)
-    : 0;
-};
-
+  setFruits: (fruits) => set({ fruits }),
+  selectFruit: (id) => set({ selectedFruitId: id }),
+  setConversation: (conversation) => set({ conversation }),
+  setFruitType: (fruitType) => set({ fruitType }),
+  setView: (view) => set({ view }),
+  setStreaming: (isStreaming) => set({ isStreaming }),
+  appendToken: (token) =>
+    set((s) => ({ streamingContent: s.streamingContent + token })),
+  resetStream: () => set({ streamingContent: "" }),
+  setError: (error) => set({ error }),
+  addFruit: (fruit) => set((s) => ({ fruits: [fruit, ...s.fruits] })),
+}));

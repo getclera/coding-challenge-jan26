@@ -4,13 +4,17 @@
   "private": true,
   "description": "Matchmaking system - apples and oranges",
   "scripts": {
+    "seed": "tsx scripts/seed.ts",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
     "supabase": "supabase",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:functions:serve": "supabase functions serve"
   },
   "devDependencies": {
-    "supabase": "^2.23.4"
+    "supabase": "^2.23.4",
+    "tsx": "^4.0.0"
   }
 }
 

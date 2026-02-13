@@ -1,0 +1,12 @@
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:latest
+    command: start --user root --pass root file:/data/database.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - surrealdb-data:/data
+    user: root
+
+volumes:
+  surrealdb-data:
