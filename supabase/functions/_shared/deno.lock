@@ -1,5 +1,34 @@
 {
   "version": "5",
+  "specifiers": {
+    "jsr:@surrealdb/surrealdb@*": "1.3.2",
+    "npm:isows@^1.0.6": "1.0.7_ws@8.19.0",
+    "npm:uuidv7@^1.0.1": "1.1.0"
+  },
+  "jsr": {
+    "@surrealdb/surrealdb@1.3.2": {
+      "integrity": "d7dcd57d775341f771526b3272a3567e0401d5084d58887a86e3d928392163ec",
+      "dependencies": [
+        "npm:isows",
+        "npm:uuidv7"
+      ]
+    }
+  },
+  "npm": {
+    "isows@1.0.7_ws@8.19.0": {
+      "integrity": "sha512-I1fSfDCZL5P0v33sVqeTDSpcstAg/N+wF5HS033mogOVIp4B+oHC7oOCsA3axAbBSGTJ8QubbNmnIRN/h8U7hg==",
+      "dependencies": [
+        "ws"
+      ]
+    },
+    "uuidv7@1.1.0": {
+      "integrity": "sha512-2VNnOC0+XQlwogChUDzy6pe8GQEys9QFZBGOh54l6qVfwoCUwwRvk7rDTgaIsRgsF5GFa5oiNg8LqXE3jofBBg==",
+      "bin": true
+    },
+    "ws@8.19.0": {
+      "integrity": "sha512-blAT2mjOEIi0ZzruJfIhb3nps74PRWTCz1IjglWEEpQl5XS/UNama6u2/rjFkDDouqr4L67ry+1aGIALViWjDg=="
+    }
+  },
   "remote": {
     "https://deno.land/std@0.208.0/assert/_constants.ts": "8a9da298c26750b28b326b297316cdde860bc237533b07e1337c021379e6b2a9",
     "https://deno.land/std@0.208.0/assert/_diff.ts": "58e1461cc61d8eb1eacbf2a010932bf6a05b79344b02ca38095f9b805795dc48",
