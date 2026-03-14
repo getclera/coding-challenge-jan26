@@ -20,9 +20,17 @@ export default function InspectPage() {
       try {
         const response = await fetch("http://localhost:54321/api/fruits");
         const data = await response.json();
-        setFruits(data);
+
+        // Ensure data is an array
+        if (Array.isArray(data)) {
+          setFruits(data);
+        } else {
+          console.error("Expected array from /api/fruits, got:", data);
+          setFruits([]);
+        }
       } catch (error) {
         console.error("Failed to load fruits:", error);
+        setFruits([]);
       } finally {
         setLoading(false);
       }
@@ -46,10 +54,18 @@ export default function InspectPage() {
           `http://localhost:54321/api/fruit/${selectedFruit.id}/matches`
         );
         const data = await response.json();
-        setMatches(data);
+
+        // Ensure data is an array
+        if (Array.isArray(data)) {
+          setMatches(data);
+        } else {
+          console.error("Expected array from /api/fruit/*/matches, got:", data);
+          setMatches([]);
+        }
         setCurrentPage(1);  // Reset to first page when fruit changes
       } catch (error) {
         console.error("Failed to load matches:", error);
+        setMatches([]);
       }
     }
     loadMatches();

@@ -11,7 +11,8 @@
 #   ./rebuild.sh              # Rebuild all images
 #   ./rebuild.sh backend      # Rebuild only backend
 #   ./rebuild.sh frontend     # Rebuild only frontend
-#   ./rebuild.sh --no-cache   # Rebuild without cache (slower but cleanest)
+#
+# Note: Always uses --no-cache for clean builds
 #
 ################################################################################
 
@@ -35,12 +36,7 @@ else
 fi
 
 SERVICE="${1:-}"
-NO_CACHE=""
-
-if [ "$1" = "--no-cache" ]; then
-    NO_CACHE="--no-cache"
-    SERVICE=""
-fi
+NO_CACHE="--no-cache"  # Always use --no-cache for clean builds
 
 echo -e "${BLUE}╔════════════════════════════════════════════════════════════╗${NC}"
 echo -e "${BLUE}║              Rebuilding Docker Images                      ║${NC}"
@@ -48,13 +44,10 @@ echo -e "${BLUE}╚════════════════════�
 echo ""
 
 if [ -n "$SERVICE" ]; then
-    echo -e "${YELLOW}Rebuilding ${SERVICE}...${NC}"
+    echo -e "${YELLOW}Rebuilding ${SERVICE} (without cache)...${NC}"
     $COMPOSE_CMD build $NO_CACHE $SERVICE
 else
-    echo -e "${YELLOW}Rebuilding all images...${NC}"
-    if [ -n "$NO_CACHE" ]; then
-        echo -e "${YELLOW}(without cache - this will take longer)${NC}"
-    fi
+    echo -e "${YELLOW}Rebuilding all images (without cache)...${NC}"
     $COMPOSE_CMD build $NO_CACHE
 fi
 
