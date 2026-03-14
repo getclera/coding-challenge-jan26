@@ -36,7 +36,8 @@ export interface NumberRange {
   max?: number;
 }
 
-export interface FruitPreferences {
+// Individual preference types (for type safety)
+export interface PreferenceAttributes {
   size?: NumberRange;
   weight?: NumberRange;
   hasStem?: boolean;
@@ -44,6 +45,11 @@ export interface FruitPreferences {
   hasWorm?: boolean;
   shineFactor?: ShineFactor | ShineFactor[];
   hasChemicals?: boolean;
+}
+
+export interface FruitPreferences {
+  mustHaves: PreferenceAttributes;   // Deal-breakers (null = FAIL)
+  niceToHaves: PreferenceAttributes; // Preferences (null = 0.5 neutral)
 }
 
 export interface StoredFruit {
@@ -66,6 +72,9 @@ export interface Match {
   appleToOrangeScore: number;
   orangeToAppleScore: number;
   mutualScore: number;
+  appleToOrangeCompleteness?: number;
+  orangeToAppleCompleteness?: number;
+  combinedCompleteness?: number;
   announcement: string | null;
   createdAt: Date;
 }
@@ -148,18 +157,13 @@ export async function getFruitById(
   db: Surreal,
   id: string
 ): Promise<StoredFruit | null> {
-  try {
-    // Use db.select with the record ID
-    const result = await db.select(id);
-    return result as unknown as StoredFruit || null;
-  } catch {
-    // If direct select fails, try with query
-    const results = await db.query<StoredFruit[][]>(
-      `SELECT * FROM ${id}`
-    );
-    const fruits = results[0] || [];
-    return fruits[0] || null;
-  }
+  // Use query with type::thing to convert string to RecordId
+  const results = await db.query<StoredFruit[][]>(
+    "SELECT * FROM type::thing($table, $id)",
+    { table: "fruit", id: id.replace("fruit:", "") }
+  );
+  const fruits = results[0] || [];
+  return fruits[0] || null;
 }
 
 /**
@@ -204,12 +208,37 @@ export async function countFruitsByType(
 // ============================================================================
 
 /**
+ * Check if a match already exists between two fruits
+ */
+export async function matchExists(
+  db: Surreal,
+  appleId: string,
+  orangeId: string
+): Promise<boolean> {
+  const results = await db.query<Match[][]>(
+    "SELECT * FROM match WHERE appleId = $appleId AND orangeId = $orangeId LIMIT 1",
+    { appleId, orangeId }
+  );
+
+  const matches = results[0] || [];
+  return matches.length > 0;
+}
+
+/**
  * Create a new match in the database
+ * Checks for duplicates before creating
  */
 export async function createMatch(
   db: Surreal,
   match: Omit<Match, "id" | "createdAt">
-): Promise<Match> {
+): Promise<Match | null> {
+  // Check if match already exists
+  const exists = await matchExists(db, match.appleId, match.orangeId);
+  if (exists) {
+    console.log(`⏭️ Match already exists: ${match.appleId} ↔ ${match.orangeId}`);
+    return null;
+  }
+
   const created = await db.create("match", {
     ...match,
     createdAt: new Date(),

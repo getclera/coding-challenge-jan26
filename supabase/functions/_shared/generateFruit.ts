@@ -5,6 +5,8 @@
  * and reasonably relaxed preferences.
  */
 
+import { generateFruitName } from "./fruitNames.ts";
+
 // ============================================================================
 // Types
 // ============================================================================
@@ -27,7 +29,7 @@ export interface NumberRange {
   max?: number;
 }
 
-export interface FruitPreferences {
+export interface PreferenceAttributes {
   size?: NumberRange;
   weight?: NumberRange;
   hasStem?: boolean;
@@ -37,8 +39,14 @@ export interface FruitPreferences {
   hasChemicals?: boolean;
 }
 
+export interface FruitPreferences {
+  mustHaves: PreferenceAttributes;   // Deal-breakers (null = FAIL)
+  niceToHaves: PreferenceAttributes; // Preferences (null = 0.5 neutral)
+}
+
 export interface Fruit {
   type: FruitType;
+  name: string;
   attributes: FruitAttributes;
   preferences: FruitPreferences;
 }
@@ -176,10 +184,10 @@ function generateAttributes(type: FruitType): FruitAttributes {
 
 /**
  * Generates relaxed preferences for a fruit
- * Not all preferences are specified, and ranges are generous
+ * Splits preferences into must-haves (deal-breakers) and nice-to-haves
  */
 function generatePreferences(attributes: FruitAttributes): FruitPreferences {
-  const preferences: FruitPreferences = {};
+  const allPrefs: PreferenceAttributes = {};
 
   // ~40% chance to have a size preference (generous range)
   if (randomChance(0.4) && attributes.size !== null) {
@@ -189,14 +197,14 @@ function generatePreferences(attributes: FruitAttributes): FruitPreferences {
     // Sometimes only min, sometimes only max, sometimes both
     const rangeType = randomPick(["both", "min", "max"]);
     if (rangeType === "both" || rangeType === "min") {
-      preferences.size = {
-        ...preferences.size,
+      allPrefs.size = {
+        ...allPrefs.size,
         min: Math.round(Math.max(SIZE_MIN, preferredSize - margin) * 10) / 10,
       };
     }
     if (rangeType === "both" || rangeType === "max") {
-      preferences.size = {
-        ...preferences.size,
+      allPrefs.size = {
+        ...allPrefs.size,
         max: Math.round(Math.min(SIZE_MAX, preferredSize + margin) * 10) / 10,
       };
     }
@@ -209,14 +217,14 @@ function generatePreferences(attributes: FruitAttributes): FruitPreferences {
 
     const rangeType = randomPick(["both", "min", "max"]);
     if (rangeType === "both" || rangeType === "min") {
-      preferences.weight = {
-        ...preferences.weight,
+      allPrefs.weight = {
+        ...allPrefs.weight,
         min: Math.round(Math.max(WEIGHT_MIN, preferredWeight - margin)),
       };
     }
     if (rangeType === "both" || rangeType === "max") {
-      preferences.weight = {
-        ...preferences.weight,
+      allPrefs.weight = {
+        ...allPrefs.weight,
         max: Math.round(Math.min(WEIGHT_MAX, preferredWeight + margin)),
       };
     }
@@ -224,35 +232,61 @@ function generatePreferences(attributes: FruitAttributes): FruitPreferences {
 
   // ~25% chance to care about stem
   if (randomChance(0.25)) {
-    preferences.hasStem = randomChance(0.6); // Slight preference for stems
+    allPrefs.hasStem = randomChance(0.6); // Slight preference for stems
   }
 
   // ~20% chance to care about leaf
   if (randomChance(0.2)) {
-    preferences.hasLeaf = randomChance(0.5);
+    allPrefs.hasLeaf = randomChance(0.5);
   }
 
   // ~60% chance to not want a worm (common preference)
   if (randomChance(0.6)) {
-    preferences.hasWorm = false;
+    allPrefs.hasWorm = false;
   }
 
   // ~45% chance to have shine preference (often multiple acceptable values)
   if (randomChance(0.45)) {
     const numAcceptable = randomPick([1, 2, 2, 3]); // Usually 2 acceptable values
     if (numAcceptable === 1) {
-      preferences.shineFactor = randomPick(SHINE_FACTORS);
+      allPrefs.shineFactor = randomPick(SHINE_FACTORS);
     } else {
-      preferences.shineFactor = randomPickMultiple(SHINE_FACTORS, numAcceptable);
+      allPrefs.shineFactor = randomPickMultiple(SHINE_FACTORS, numAcceptable);
     }
   }
 
   // ~40% chance to prefer no chemicals
   if (randomChance(0.4)) {
-    preferences.hasChemicals = randomChance(0.2); // Most prefer no chemicals
+    allPrefs.hasChemicals = randomChance(0.2); // Most prefer no chemicals
   }
 
-  return preferences;
+  // Split into must-haves and nice-to-haves
+  const mustHaves: PreferenceAttributes = {};
+  const niceToHaves: PreferenceAttributes = {};
+
+  // Determine which preferences are must-haves (deal-breakers)
+  // Some preferences are more likely to be must-haves:
+  // - hasWorm: false (70% must-have - strong dealbreaker)
+  // - hasChemicals (40% must-have - health/organic preference)
+  // - Other preferences (20% must-have)
+
+  for (const [key, value] of Object.entries(allPrefs)) {
+    let mustHaveProbability = 0.2; // Default 20% chance
+
+    if (key === "hasWorm" && value === false) {
+      mustHaveProbability = 0.7; // 70% chance worm-free is a must-have
+    } else if (key === "hasChemicals") {
+      mustHaveProbability = 0.4; // 40% chance chemical preference is must-have
+    }
+
+    if (randomChance(mustHaveProbability)) {
+      (mustHaves as any)[key] = value;
+    } else {
+      (niceToHaves as any)[key] = value;
+    }
+  }
+
+  return { mustHaves, niceToHaves };
 }
 
 // ============================================================================
@@ -565,8 +599,14 @@ export function communicatePreferences(fruit: Fruit): string {
   const parts: string[] = [];
   const otherType = type === "apple" ? "orange" : "apple";
 
+  // Combine must-haves and nice-to-haves for communication
+  const allPrefs: PreferenceAttributes = {
+    ...preferences.niceToHaves,
+    ...preferences.mustHaves, // Must-haves override nice-to-haves
+  };
+
   // Check if there are any preferences at all
-  const hasPrefs = Object.keys(preferences).length > 0;
+  const hasPrefs = Object.keys(allPrefs).length > 0;
 
   if (!hasPrefs) {
     const openMinded = [
@@ -583,8 +623,8 @@ export function communicatePreferences(fruit: Fruit): string {
   parts.push(randomPick(PREFERENCE_INTROS));
 
   // Size preferences
-  if (preferences.size) {
-    const { min, max } = preferences.size;
+  if (allPrefs.size) {
+    const { min, max } = allPrefs.size;
     const connector = randomPick(PREFERENCE_CONNECTORS);
     let sizeDesc: string;
 
@@ -619,8 +659,8 @@ export function communicatePreferences(fruit: Fruit): string {
   }
 
   // Weight preferences
-  if (preferences.weight) {
-    const { min, max } = preferences.weight;
+  if (allPrefs.weight) {
+    const { min, max } = allPrefs.weight;
     const connector = randomPick(PREFERENCE_CONNECTORS);
     let weightDesc: string;
 
@@ -655,9 +695,9 @@ export function communicatePreferences(fruit: Fruit): string {
   }
 
   // Stem preference
-  if (preferences.hasStem !== undefined) {
+  if (allPrefs.hasStem !== undefined) {
     const connector = randomPick(PREFERENCE_CONNECTORS);
-    const stemPrefs = preferences.hasStem
+    const stemPrefs = allPrefs.hasStem
       ? [
           `${connector} an ${otherType} with a stem still attached.`,
           `a stem is important to me.`,
@@ -674,9 +714,9 @@ export function communicatePreferences(fruit: Fruit): string {
   }
 
   // Leaf preference
-  if (preferences.hasLeaf !== undefined) {
+  if (allPrefs.hasLeaf !== undefined) {
     const connector = randomPick(PREFERENCE_CONNECTORS);
-    const leafPrefs = preferences.hasLeaf
+    const leafPrefs = allPrefs.hasLeaf
       ? [
           `${connector} an ${otherType} with a leaf – it's a nice touch.`,
           `leaves are charming to me.`,
@@ -693,8 +733,8 @@ export function communicatePreferences(fruit: Fruit): string {
   }
 
   // Worm preference (almost always "no worm")
-  if (preferences.hasWorm !== undefined) {
-    if (!preferences.hasWorm) {
+  if (allPrefs.hasWorm !== undefined) {
+    if (!allPrefs.hasWorm) {
       const noWormPrefs = [
         "And please, no worms. That's a dealbreaker.",
         "Definitely no worms – that's non-negotiable.",
@@ -710,11 +750,11 @@ export function communicatePreferences(fruit: Fruit): string {
   }
 
   // Shine preference
-  if (preferences.shineFactor !== undefined) {
+  if (allPrefs.shineFactor !== undefined) {
     const connector = randomPick(PREFERENCE_CONNECTORS);
-    const shinePrefs = Array.isArray(preferences.shineFactor)
-      ? preferences.shineFactor
-      : [preferences.shineFactor];
+    const shinePrefs = Array.isArray(allPrefs.shineFactor)
+      ? allPrefs.shineFactor
+      : [allPrefs.shineFactor];
 
     const shineLabels: Record<ShineFactor, string> = {
       dull: "matte/dull",
@@ -744,9 +784,9 @@ export function communicatePreferences(fruit: Fruit): string {
   }
 
   // Chemical preference
-  if (preferences.hasChemicals !== undefined) {
+  if (allPrefs.hasChemicals !== undefined) {
     const connector = randomPick(PREFERENCE_CONNECTORS);
-    const chemPrefs = preferences.hasChemicals
+    const chemPrefs = allPrefs.hasChemicals
       ? [
           `${connector} I don't mind if they've been chemically treated.`,
           `chemical treatment doesn't bother me.`,
@@ -793,6 +833,7 @@ export function generateFruit(type: FruitType): Fruit {
 
   return {
     type,
+    name: generateFruitName(type),
     attributes,
     preferences,
   };
