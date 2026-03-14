@@ -1,0 +1,174 @@
+version: '3.8'
+
+# =============================================================================
+# Matchmaking System - Podman/Docker Compose Configuration
+# =============================================================================
+#
+# Quick Start:
+#   podman-compose up -d
+#
+# Environment Variables (optional):
+#   OLLAMA_NUM_PARALLEL=1    - Number of parallel LLM requests (1-8)
+#   OLLAMA_COMPUTE=cpu       - Compute type: cpu or gpu
+#   SCHEDULE_INTERVAL=60000  - Scheduler interval in milliseconds
+#
+# Examples:
+#   # Default (CPU, single-threaded):
+#   podman-compose up -d
+#
+#   # GPU with 4 parallel requests:
+#   OLLAMA_COMPUTE=gpu OLLAMA_NUM_PARALLEL=4 podman-compose up -d
+#
+#   # Faster scheduler (30 seconds):
+#   SCHEDULE_INTERVAL=30000 podman-compose up -d
+#
+# GPU Setup:
+#   1. For AMD/Intel GPUs: Uncomment device mappings in ollama service
+#   2. For NVIDIA GPUs: Uncomment runtime and environment in ollama service
+#   3. Set OLLAMA_COMPUTE=gpu and OLLAMA_NUM_PARALLEL=4 (or higher)
+#
+# =============================================================================
+
+services:
+  # =============================================================================
+  # DATABASE - SurrealDB
+  # =============================================================================
+  matchmaking-surrealdb:
+    image: docker.io/surrealdb/surrealdb:v2.2.1
+    container_name: matchmaking-surrealdb
+    command: start --bind 0.0.0.0:8000 --user root --pass root memory
+    ports:
+      - "8000:8000"
+    networks:
+      - matchmaking-network
+    restart: unless-stopped
+
+  # =============================================================================
+  # LLM - Ollama
+  # =============================================================================
+  matchmaking-ollama:
+    image: docker.io/ollama/ollama:latest
+    container_name: matchmaking-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    environment:
+      # Parallel request processing
+      # Default: 1 (CPU mode). Increase for GPU (e.g., 4-8 depending on VRAM)
+      - OLLAMA_NUM_PARALLEL=${OLLAMA_NUM_PARALLEL:-1}
+
+      # Compute type: cpu or gpu
+      # Default: cpu (works everywhere). Set to "gpu" for GPU acceleration
+      - OLLAMA_COMPUTE=${OLLAMA_COMPUTE:-cpu}
+
+      # Optional: Set max loaded models
+      - OLLAMA_MAX_LOADED_MODELS=${OLLAMA_MAX_LOADED_MODELS:-1}
+
+    # GPU Device Mapping (AMD/Intel/NVIDIA)
+    # Uncomment the appropriate lines below to enable GPU support
+    # For AMD GPUs (ROCm):
+    # devices:
+    #   - /dev/kfd:/dev/kfd
+    #   - /dev/dri:/dev/dri
+    # For NVIDIA GPUs (requires nvidia-container-toolkit):
+    # runtime: nvidia
+    # environment:
+    #   - NVIDIA_VISIBLE_DEVICES=all
+
+    networks:
+      - matchmaking-network
+    restart: unless-stopped
+
+    # Pull model only if not cached
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        /bin/ollama serve &
+        sleep 5
+        if ! ollama list | grep -q llama3.2:3b; then
+          ollama pull llama3.2:3b
+        fi
+        wait
+
+  # =============================================================================
+  # BACKEND - Edge Functions (Deno)
+  # =============================================================================
+  matchmaking-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: matchmaking-backend
+    ports:
+      - "54321:54321"
+    environment:
+      - SURREALDB_URL=http://matchmaking-surrealdb:8000/rpc
+      - OLLAMA_URL=http://matchmaking-ollama:11434
+      - PORT=54321
+    depends_on:
+      - matchmaking-surrealdb
+      - matchmaking-ollama
+    networks:
+      - matchmaking-network
+    restart: unless-stopped
+
+  # =============================================================================
+  # FRONTEND - Next.js
+  # =============================================================================
+  matchmaking-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: matchmaking-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_BACKEND_URL=http://localhost:54321
+      - NEXT_PUBLIC_SURREALDB_URL=http://localhost:8000
+    depends_on:
+      - matchmaking-backend
+    networks:
+      - matchmaking-network
+    restart: unless-stopped
+
+  # =============================================================================
+  # SCHEDULER - Background Jobs
+  # =============================================================================
+  matchmaking-scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.scheduler
+    container_name: matchmaking-scheduler
+    environment:
+      - BACKEND_URL=http://matchmaking-backend:54321
+      - SURREALDB_URL=http://matchmaking-surrealdb:8000/rpc
+      - SCHEDULE_INTERVAL=60000
+    depends_on:
+      - matchmaking-backend
+    networks:
+      - matchmaking-network
+    restart: unless-stopped
+
+  # =============================================================================
+  # INIT - Database Setup
+  # =============================================================================
+  matchmaking-init:
+    build:
+      context: .
+      dockerfile: Dockerfile.init
+    container_name: matchmaking-init
+    environment:
+      - SURREALDB_URL=http://matchmaking-surrealdb:8000/rpc
+    depends_on:
+      - matchmaking-surrealdb
+    networks:
+      - matchmaking-network
+    restart: "no"
+
+networks:
+  matchmaking-network:
+    driver: bridge
+
+volumes:
+  ollama-data:
+    driver: local

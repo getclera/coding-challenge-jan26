@@ -1,0 +1,12 @@
+# Database Initialization - Setup seed data
+FROM docker.io/denoland/deno:1.43.0
+
+WORKDIR /app
+
+# Copy scripts and data
+COPY scripts ./scripts
+COPY data ./data
+COPY supabase/functions/_shared ./functions/_shared
+
+# Run setup script
+CMD ["deno", "run", "--allow-net", "--allow-read", "--allow-env", "scripts/setup-database.ts"]

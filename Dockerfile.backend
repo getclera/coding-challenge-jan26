@@ -1,0 +1,28 @@
+# Backend - Edge Functions with Deno
+FROM docker.io/denoland/deno:1.43.0
+
+# Cache buster - pass --build-arg CACHEBUST=$(date +%s) to force rebuild
+ARG CACHEBUST=1
+
+WORKDIR /app
+
+# Copy function code
+COPY supabase/functions ./functions
+COPY scripts ./scripts
+
+# Cache dependencies
+RUN deno cache --reload \
+    functions/_shared/db.ts \
+    functions/_shared/matching.ts \
+    functions/_shared/decision-matrix.ts \
+    functions/_shared/llm.ts \
+    functions/_shared/generateFruit.ts
+
+# Create simple HTTP server to serve edge functions
+COPY docker-entrypoint-backend.ts ./entrypoint.ts
+
+# Expose port
+EXPOSE 54321
+
+# Run server
+CMD ["deno", "run", "--allow-net", "--allow-env", "--allow-read", "entrypoint.ts"]
