@@ -364,12 +364,12 @@ export function MatchComparisonCard({
       {/* Header */}
       <div className="flex items-center justify-between border-b border-zinc-200 pb-4 dark:border-zinc-700">
         <div className="flex items-center gap-3">
-          <span className="text-3xl">🍎</span>
+          <span className="text-3xl">{apple.type === "apple" ? "🍎" : "🍊"}</span>
           <span className="text-xl">↔️</span>
-          <span className="text-3xl">🍊</span>
+          <span className="text-3xl">{orange.type === "apple" ? "🍎" : "🍊"}</span>
           <div>
             <h3 className="text-lg font-semibold">
-              {apple.name || "Unnamed Apple"} + {orange.name || "Unnamed Orange"}
+              {apple.name || `Unnamed ${apple.type}`} + {orange.name || `Unnamed ${orange.type}`}
             </h3>
             <p className="text-sm text-muted">
               Matched {new Date(createdAt).toLocaleDateString()}
@@ -389,24 +389,24 @@ export function MatchComparisonCard({
         </div>
       </div>
 
-      {/* Comparison Grid - Apple on left, Orange on right (matches header order 🍎 ↔️ 🍊) */}
+      {/* Comparison Grid - Left fruit (first param) on left, Right fruit (second param) on right */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Apple's Perspective */}
+        {/* Left Fruit's Perspective */}
         <FruitPerspective
           self={apple}
           target={orange}
-          emoji="🍎"
+          emoji={apple.type === "apple" ? "🍎" : "🍊"}
           satisfactionScore={appleToOrangeScore}
           completeness={appleToOrangeCompleteness}
           comparisons={appleWants}
           hasPreferences={hasApplePreferences}
         />
 
-        {/* Orange's Perspective */}
+        {/* Right Fruit's Perspective */}
         <FruitPerspective
           self={orange}
           target={apple}
-          emoji="🍊"
+          emoji={orange.type === "apple" ? "🍎" : "🍊"}
           satisfactionScore={orangeToAppleScore}
           completeness={orangeToAppleCompleteness}
           comparisons={orangeWants}
