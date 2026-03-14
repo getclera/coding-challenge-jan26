@@ -46,6 +46,7 @@ coverage/
 # Misc
 *.log
 .vercel
+*.bak
 
 # Documentation (exclude generated/verbose docs, keep essential ones)
 docs/*.md
