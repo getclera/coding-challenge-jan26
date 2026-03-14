@@ -1,158 +1,485 @@
-# Coding Challenge - Matchmaking System
+# Apple & Orange Matchmaking System
 
-## Introduction
+> AI-powered two-sided matchmaking with decision matrix and LLM-generated announcements
 
-Hey! Welcome to our little take home challenge. We won't force Leetcode problems down your throat. Instead, what we do here at Clera is build, so therefore, we expect you to build cool stuff too!
+A sophisticated matchmaking system that pairs apples with oranges based on bidirectional preference matching, must-have requirements, and intelligent decision-making.
 
-But what and why are we building? Well, a lot of the world revolves around matchmaking. The fact that you and I exist is proof of that. A not so insignificant portion of what shapes a person's life is determined by matchmaking: friends, love, jobs. I mean hell, what we're doing right now at this very moment is matchmaking. Despite its prevalence, it is still quite the difficult task. So let's tackle it together—on a small scale at least. Our goal is to connect apples to oranges. Just because we shouldn't compare apples to oranges, doesn't mean we can't try to create a perfect pear… pair.
+---
 
-## Problem Statement
+## Quick Start
 
-The abstract idea of the project is simple. In one basket we have apples, each apple has preferences that it wishes its orange to fulfill. In another basket we have oranges, each orange obviously also has preferences that it wishes a potential apple to meet. Our job is to:
+**Prerequisites:**
+- Podman
+- Deno (for running scripts manually, optional)
 
-1. Match them based on their joint preferences
-2. Communicate to both parties that we've found them a match
+**First time setup:**
+```bash
+./setup.sh    # Install dependencies & build images (3-5 min)
+```
 
-We're going to be creating a small fullstack application that will encompass everything from frontend, edge functions as our backend and a bit of creative problem solving on your end to make this come to life.
+**Start the system:**
+```bash
+./start.sh    # Start all services (30 sec)
+```
+
+**Stop the system:**
+```bash
+./stop.sh
+```
+
+**Other commands:**
+```bash
+./reset_db.sh     # Reset database to initial 40 fruits
+./rebuild.sh      # Rebuild images after code changes
+podman-compose logs -f    # View logs
+```
+
+**Access the application:**
+- Frontend Dashboard: http://localhost:3000
+- Backend API: http://localhost:54321
+- SurrealDB: http://localhost:8000
+- Ollama: http://localhost:11434
+
+---
+
+## What This System Does
+
+### Core Functionality
+
+1. **Generate Fruits**: Creates apples and oranges with randomized attributes and preferences
+2. **Match Fruits**: Finds compatible matches using sophisticated bidirectional scoring
+3. **Make Decisions**: Uses a decision matrix (score × completeness) to determine match quality
+4. **Announce Matches**: Generates natural language announcements via LLM (Ollama)
+5. **Visualize**: Shows the matchmaking "conversation" in a real-time dashboard
+
+### Key Features
+
+- **Must-Haves vs Nice-to-Haves**: Separates deal-breaker requirements from flexible preferences
+- **Decision Matrix**: 9 action types from STRONG_RECOMMEND to REJECT based on score and data completeness
+- **Confidence Scoring**: Tracks how certain the system is about each match
+- **Background Scheduler**: Automatically generates new matches every 60 seconds
+- **Real-Time Metrics**: Track total fruits, matches, and system performance
+- **Fully Containerized**: One-command deployment with podman-compose
+
+---
+
+## Architecture
+
+### System Components
+
+```
+┌─────────────────────────────────────────────────┐
+│                  Frontend                       │
+│              (Next.js + React)                  │
+│         http://localhost:3000                   │
+└─────────────────┬───────────────────────────────┘
+                  │
+         ┌────────▼────────┐
+         │     Backend     │ http://localhost:54321
+         │  (Deno Edge     │
+         │   Functions)    │
+         └─┬──────┬───────┬┘
+           │      │       │
+      ┌────▼─┐ ┌─▼────┐ ┌▼──────┐
+      │ DB   │ │ LLM  │ │ Init  │
+      │      │ │      │ │       │
+      └──────┘ └──────┘ └───────┘
+           ▲
+           │
+    ┌──────┴────────┐
+    │  Scheduler    │ (Background)
+    │  (60s cycle)  │
+    └───────────────┘
+```
+
+### Services
+
+| Service | Port | Purpose |
+|---------|------|---------|
+| Frontend | 3000 | Next.js dashboard |
+| Backend | 54321 | Deno edge functions |
+| SurrealDB | 8000 | Database |
+| Ollama | 11434 | LLM (llama3.2:3b) |
+| Scheduler | - | Background matching |
+| Init | - | Database setup (runs once) |
+
+---
+
+## Configuration
+
+### Environment Variables
+
+All services are pre-configured with defaults. Optionally customize via `.env`:
+
+```bash
+# Database
+SURREALDB_URL=http://surrealdb:8000/rpc
+SURREALDB_USER=root
+SURREALDB_PASS=root
+
+# LLM
+OLLAMA_URL=http://ollama:11434
+OLLAMA_MODEL=llama3.2:3b
+OLLAMA_NUM_PARALLEL=1        # Number of parallel requests
+OLLAMA_COMPUTE=cpu           # cpu or gpu
+
+# Scheduler
+SCHEDULE_INTERVAL=60000      # Milliseconds between matches
+
+# Matchmaking
+MIN_SCORE_THRESHOLD=30       # Don't store matches below this
+MAX_MATCHES_TO_STORE=5       # Max matches per fruit
+```
+
+### Ollama GPU Support
+
+**To use GPU acceleration:**
+```yaml
+# In podman-compose.yml, uncomment GPU device mapping
+devices:
+  - /dev/kfd:/dev/kfd
+  - /dev/dri:/dev/dri
+environment:
+  - OLLAMA_COMPUTE=gpu
+  - OLLAMA_NUM_PARALLEL=4
+```
+
+---
 
 ## Tech Stack
 
-Let me lay out the tech stack real quick before I get into more specifics.
-
 ### Frontend
-- React
-- Next.js
-- Tailwind CSS
-- Zustand
-- Effect
+- **React 19** - UI library
+- **Next.js 16** - Full-stack framework (App Router)
+- **Tailwind CSS 4** - Utility-first styling
+- **Zustand** - State management
+- **Effect** - Functional programming utilities
 
 ### Backend
-- Trigger.dev
-- Supabase Edge Functions
-- SurrealDB
+- **Deno** - TypeScript runtime for edge functions
+- **SurrealDB 2.2.1** - Multi-model database
+- **Ollama** - Local LLM inference (llama3.2:3b)
 
-### Agentic Components
-- AI SDK
+### Infrastructure
+- **Podman/Docker** - Containerization
+- **Podman Compose** - Service orchestration
 
-## Implementation Details
+---
 
-### Data Setup
+## Project Structure
 
-In the `data` folder you will find a JSON file called `raw_apples_and_oranges.json`. It contains an array of apples and oranges with relevant attributes and their preferences. The first task is to create a SurrealDB instance that will hold this data. All design decisions regarding data storage are up to you, whatever helps achieve the goal best. This gives us our main pool of apples and oranges to draw from during the system's core cycle.
-
-### Core System
-
-Now that we have our data and access to it, we need to implement the core of our system. Two edge functions are provided: `get-incoming-apple` and `get-incoming-orange`. Both follow the same task flow:
-
-#### Task Flow
-
-1. **Generate a new fruit instance** ✅ *Implemented*
-   - Uses `generateApple()` or `generateOrange()` from `_shared/generateFruit.ts`
-   - Attributes are randomly generated using a normal distribution
-   - Preferences are generated with relaxed constraints (not too strict)
-
-2. **Capture the fruit's communication** ✅ *Implemented*
-   - `communicateAttributes(fruit)` - Returns a human-readable description of the fruit's physical characteristics
-   - `communicatePreferences(fruit)` - Returns a human-readable description of what the fruit is looking for in a match
-   - Both functions have extensive variability with multiple templates and phrasings
-
-3. **Store the new fruit in SurrealDB** 🔲 *TODO*
-   - Connect to SurrealDB instance
-   - Insert the fruit record with attributes and preferences
-
-4. **Match the fruit to potential partners** 🔲 *TODO*
-   - Query existing fruits of the opposite type from SurrealDB
-   - Calculate compatibility scores based on preference matching
-   - Return ranked matches
-
-5. **Communicate matching results via LLM** 🔲 *TODO*
-   - Generate natural language response about the matches
-   - Include match explanations and compatibility scores if time allows
-
-#### Running the Backend Locally
-
-```bash
-# Start Supabase local environment (from project root)
-npx supabase start
-
-# Serve edge functions (in a separate terminal)
-npx supabase functions serve --no-verify-jwt
-
-# Test the functions
-curl http://127.0.0.1:54321/functions/v1/get-incoming-apple -H "Content-Type: application/json" -d '{}'
-curl http://127.0.0.1:54321/functions/v1/get-incoming-orange -H "Content-Type: application/json" -d '{}'
+```
+coding-challenge-jan26/
+├── frontend/                          # Next.js application
+│   ├── app/
+│   │   ├── dashboard/                 # Main dashboard
+│   │   │   ├── page.tsx              # Dashboard UI
+│   │   │   ├── inspect/page.tsx      # Match inspection
+│   │   │   └── loader.ts             # Server-side data
+│   │   └── layout.tsx                # Root layout
+│   ├── components/                    # React components
+│   │   ├── conversation-visualizer.tsx
+│   │   ├── match-card.tsx
+│   │   ├── match-comparison-card.tsx
+│   │   └── metrics-dashboard.tsx
+│   └── lib/                          # Frontend utilities
+│       ├── api.ts                    # API client
+│       ├── store.ts                  # Zustand store
+│       └── utils.ts
+│
+├── supabase/functions/               # Backend edge functions
+│   ├── _shared/                      # Shared modules
+│   │   ├── db.ts                    # Database layer
+│   │   ├── matching.ts              # Matching algorithm
+│   │   ├── decision-matrix.ts       # Decision logic
+│   │   ├── llm.ts                   # LLM integration
+│   │   ├── generateFruit.ts         # Fruit generation
+│   │   └── *.test.ts                # Unit tests
+│   ├── get-incoming-apple/
+│   │   └── index.ts                 # Apple endpoint
+│   └── get-incoming-orange/
+│       └── index.ts                 # Orange endpoint
+│
+├── scripts/                          # Utility scripts
+│   ├── setup-database.ts            # DB initialization
+│   ├── verify-database.ts           # DB verification
+│   └── test-*.ts                    # Integration tests
+│
+├── data/                            # Seed data
+│   ├── dataset-modified.json        # 40 fruits (must-haves format)
+│   └── README.md                    # Data schema docs
+│
+├── server/
+│   └── serve-functions.ts           # Local dev server
+│
+├── podman-compose.yml               # Service orchestration
+├── docker-compose.yml               # Docker compatibility
+│
+├── tests/                           # Integration tests
+│   ├── test-integration.ts         # Full stack tests
+│   ├── test-llm-integration.ts     # LLM tests
+│   ├── test-must-haves.ts          # Must-haves tests
+│   ├── test-decision-matrix-integration.ts
+│   ├── test-edge-functions.ts      # Edge function tests
+│   └── verify-database.ts          # DB verification
+│
+├── docs/                            # Documentation
+│   ├── CODE_CHALLENGE_INSTRUCTIONS.md  # Original challenge
+│   ├── REQUIREMENTS.md              # Requirements checklist
+│   ├── IMPLEMENTATION_STATUS.md     # Status tracking
+│   ├── DEVIATIONS.md                # Design changes
+│   ├── TECHNICAL_MANUAL.md          # Complete technical guide
+│   ├── MATCHING_ALGORITHM.md        # Scoring algorithm
+│   ├── DECISION_MATRIX_DESIGN.md    # Decision matrix
+│   ├── MUST_HAVES_DESIGN.md         # Must-haves separation
+│   ├── LLM_INTEGRATION.md           # LLM integration
+│   ├── DOCKER_SETUP.md              # Container setup guide
+│   ├── FILES_TO_DELETE.md           # Cleanup proposal
+│   ├── REFACTORING_OPPORTUNITIES.md # Code improvements
+│   └── reference/
+│       └── matching-protocol.md     # Theoretical framework
+│
+├── setup.sh                         # 🔨 One-time setup & build
+├── start.sh                         # 🚀 Start services
+├── stop.sh                          # 🛑 Stop services
+├── rebuild.sh                       # 🔄 Rebuild after code changes
+├── reset_db.sh                      # 🗑️ Reset database
+├── podman-compose.yml               # Service orchestration
+└── README.md                        # This file
 ```
 
-#### Running the Frontend Locally
+---
 
+## Usage
+
+### Viewing the Dashboard
+
+1. First time: `./setup.sh` (install & build)
+2. Start the system: `./start.sh`
+3. Open http://localhost:3000
+4. Click "New Apple" or "New Orange" to generate a fruit and see matches
+5. View metrics updating in real-time
+6. Navigate to "Inspect Pairings" to see all matches
+7. Stop when done: `./stop.sh`
+
+### API Endpoints
+
+**Generate new apple:**
 ```bash
-# Navigate to frontend directory
+curl -X POST http://localhost:54321/functions/v1/get-incoming-apple \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+**Generate new orange:**
+```bash
+curl -X POST http://localhost:54321/functions/v1/get-incoming-orange \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+**Check backend health:**
+```bash
+curl http://localhost:54321/health
+```
+
+### Populating the Database
+
+The database is automatically initialized with 40 verified fruits on startup.
+
+**To re-initialize manually:**
+```bash
+~/.deno/bin/deno run --allow-net --allow-read --allow-env scripts/setup-database.ts
+```
+
+---
+
+## Development
+
+### Running Services Locally (Without Containers)
+
+**1. Start SurrealDB:**
+```bash
+surreal start --bind 0.0.0.0:8000 --user root --pass root memory
+```
+
+**2. Start Ollama:**
+```bash
+ollama serve
+ollama pull llama3.2:3b
+```
+
+**3. Initialize Database:**
+```bash
+~/.deno/bin/deno run --allow-net --allow-read --allow-env scripts/setup-database.ts
+```
+
+**4. Start Backend:**
+```bash
+~/.deno/bin/deno run --allow-net --allow-env --allow-read server/serve-functions.ts
+```
+
+**5. Start Frontend:**
+```bash
 cd frontend
-
-# Install dependencies
 pnpm install
-
-# Start the development server
 pnpm dev
 ```
 
-The frontend will be available at `http://localhost:3000`. The dashboard is at `/dashboard`.
+### Running Tests
 
-### Visualization
-
-To tie it all together, you will create a visualization (you may choose the medium) of this flow. In other words, it should be possible for us to "start a new conversation" and visualize the resulting "conversation".
-
-### Metrics & Analytics
-
-Our goal is to match as best we can, but how do I know if our solution is any good? You tell me! In the frontend application, include an admin dashboard with metrics that you can track and help convince me that the system is performing well and we are creating great pears.
-
-## Hard Requirements
-
-- The data must be loaded into and queried from SurrealDB
-- The communication between the system and the fruits need to be visualized in a medium of your choosing
-- You must communicate the matchmaking results through an LLM
-
-## Additional Notes
-
-- You may serve the edge functions locally.
-
-- We encourage you to utilize AI as you see fit throughout this challenge; seeing as you will need to build many aspects of the solution quickly. Regardless of how the code is created, you will be expected to own it. This ownership includes:
-  - Explaining all generated code
-  - Justifying all design decisions
-  - Displaying creativity in your solution
-
-- Also feel free to change anything and everything in the template. Just because someone wrote it, doesn't mean it is right or perfect. So let's hold each other accountable and call out anything we see to keep the collective quality up and solve the problem together.
-
-## File Structure
-
+**Unit tests:**
+```bash
+~/.deno/bin/deno test supabase/functions/_shared/
 ```
-Root
-├── frontend/                          # Next.js application
-│   ├── app/
-│   │   ├── dashboard/                 # Admin dashboard with metrics
-│   │   └── page.tsx                   # Main entry point
-│   └── lib/
-│       ├── store.ts                   # Zustand state management
-│       └── utils.ts                   # Utility functions
-│
-├── supabase/
-│   ├── config.toml                    # Supabase local configuration
-│   └── functions/
-│       ├── _shared/
-│       │   ├── generateFruit.ts       # Fruit generation & communication
-│       │   ├── generateFruit.test.ts  # Deno tests
-│       │   └── deno.json              # Shared dependencies
-│       ├── get-incoming-apple/
-│       │   ├── index.ts               # Apple edge function
-│       │   └── deno.json
-│       └── get-incoming-orange/
-│           ├── index.ts               # Orange edge function
-│           └── deno.json
-│
-├── data/
-│   ├── README.md                      # Data schema documentation
-│   └── raw_apples_and_oranges.json    # Seed data (40 fruits)
-│
-├── package.json                       # Root dependencies (supabase CLI)
-└── README.md                          # This file
+
+**Integration tests:**
+```bash
+~/.deno/bin/deno run --allow-net --allow-env tests/test-integration.ts
+~/.deno/bin/deno run --allow-net --allow-env tests/test-llm-integration.ts
+~/.deno/bin/deno run --allow-net --allow-env tests/test-must-haves.ts
 ```
+
+---
+
+## Key Algorithms
+
+### 1. Matching Algorithm
+
+**Bidirectional Scoring:**
+- `appleToOrangeScore`: How well orange satisfies apple's preferences
+- `orangeToAppleScore`: How well apple satisfies orange's preferences
+- `mutualScore`: Harmonic mean (penalizes one-sided matches)
+
+**Must-Haves vs Nice-to-Haves:**
+- Must-haves are gates (fail → score 0, don't even check nice-to-haves)
+- Nice-to-haves are scored (each contributes to final score)
+- Missing data on must-have → immediate rejection
+
+**Completeness:**
+- Match-specific: % of needed attributes available (not all attributes)
+- Directional: Separate for apple→orange and orange→apple
+
+See: `MATCHING_ALGORITHM.md` for full details
+
+### 2. Decision Matrix
+
+**Score × Completeness Grid:**
+
+| Score↓ / Complete→ | HIGH (≥75%) | MEDIUM (50-75%) | LOW (<50%) |
+|-------------------|-------------|-----------------|------------|
+| **HIGH (≥70%)** | ⭐⭐⭐⭐⭐ STRONG | ⭐⭐⭐⭐ RECOMMEND | ⭐⭐⭐ CAUTIOUS |
+| **MEDIUM (40-70%)** | ⭐⭐⭐ MODERATE | ⭐⭐ TENTATIVE | 📋 REQUEST DATA |
+| **LOW (<40%)** | 👎 SOFT REJECT | 👎 SOFT REJECT | ⏸️ HOLD |
+
+See: `DECISION_MATRIX_DESIGN.md` for full details
+
+### 3. LLM Announcements
+
+**Structured Prompts:**
+- Include match scores, confidence, and decision
+- Emphasize compatible areas
+- Note neutral areas (missing data)
+- Address differences honestly but positively
+
+**Example Output:**
+```
+I'm thrilled to introduce our newest match! With a 92% mutual
+compatibility score, this is looking excellent.
+
+What makes them great together? Apple wanted no worms, and Orange
+is worm-free! Apple prefers larger sizes, and Orange meets that
+requirement perfectly.
+
+Overall, these two are a strong match worth pursuing!
+```
+
+See: `LLM_INTEGRATION.md` for full details
+
+---
+
+## Documentation
+
+All documentation is in the `docs/` directory:
+
+- **[CODE_CHALLENGE_INSTRUCTIONS.md](docs/CODE_CHALLENGE_INSTRUCTIONS.md)** - Original challenge specification
+- **[REQUIREMENTS.md](docs/REQUIREMENTS.md)** - Extracted requirements checklist
+- **[IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)** - Implementation vs requirements
+- **[DEVIATIONS.md](docs/DEVIATIONS.md)** - Design changes and rationale
+- **[TECHNICAL_MANUAL.md](docs/TECHNICAL_MANUAL.md)** - Complete technical reference
+- **[MATCHING_ALGORITHM.md](docs/MATCHING_ALGORITHM.md)** - Matching algorithm details
+- **[DECISION_MATRIX_DESIGN.md](docs/DECISION_MATRIX_DESIGN.md)** - Decision matrix design
+- **[MUST_HAVES_DESIGN.md](docs/MUST_HAVES_DESIGN.md)** - Must-haves vs nice-to-haves
+- **[LLM_INTEGRATION.md](docs/LLM_INTEGRATION.md)** - LLM integration guide
+- **[DOCKER_SETUP.md](docs/DOCKER_SETUP.md)** - Container setup and troubleshooting
+- **[FILES_TO_DELETE.md](docs/FILES_TO_DELETE.md)** - Cleanup recommendations
+- **[REFACTORING_OPPORTUNITIES.md](docs/REFACTORING_OPPORTUNITIES.md)** - Code improvement proposals
+
+---
+
+## Troubleshooting
+
+### Services won't start
+```bash
+# Check logs
+podman-compose logs
+
+# Check individual service
+podman-compose logs backend
+podman-compose logs surrealdb
+podman-compose logs ollama
+```
+
+### Frontend shows connection error
+```bash
+# Verify backend is running
+curl http://localhost:54321/health
+
+# Check backend logs
+podman-compose logs backend
+```
+
+### Database is empty
+```bash
+# Re-run init container
+podman-compose up init
+
+# Or manually initialize
+~/.deno/bin/deno run --allow-net --allow-read --allow-env scripts/setup-database.ts
+```
+
+### Ollama model not loading
+```bash
+# Check Ollama logs
+podman-compose logs ollama
+
+# Manually pull model
+podman-compose exec ollama ollama pull llama3.2:3b
+```
+
+### Port conflicts
+```bash
+# Check what's using ports
+lsof -i :3000    # Frontend
+lsof -i :54321   # Backend
+lsof -i :8000    # SurrealDB
+lsof -i :11434   # Ollama
+
+# Stop conflicting services or change ports in podman-compose.yml
+```
+
+See `DOCKER_SETUP.md` for comprehensive troubleshooting guide.
+
+---
+
+## License
+
+This is a code challenge project. No license specified.
+
+---
+
+## Contact
+
+This project was created as a code challenge for Clera.
+
+For questions or issues, please refer to the documentation files or review the code comments.
