@@ -536,11 +536,11 @@ async function handleRequest(req: Request): Promise<Response> {
             const createdMatch = await createMatch(db, {
               appleId: matchedApple.id,
               orangeId: storedOrange.id,
-              appleToOrangeScore: match.score.orangeToAppleScore,
-              orangeToAppleScore: match.score.appleToOrangeScore,
+              appleToOrangeScore: match.score.appleToOrangeScore,
+              orangeToAppleScore: match.score.orangeToAppleScore,
               mutualScore: match.score.mutualScore,
-              appleToOrangeCompleteness: match.score.orangeToApple?.completeness,
-              orangeToAppleCompleteness: match.score.appleToOrange?.completeness,
+              appleToOrangeCompleteness: match.score.appleToOrange?.completeness,
+              orangeToAppleCompleteness: match.score.orangeToApple?.completeness,
               combinedCompleteness: match.score.combined?.completeness,
               announcement: announcement,
             });

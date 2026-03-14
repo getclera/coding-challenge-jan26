@@ -265,27 +265,21 @@ export default function InspectPage() {
                       <div className="space-y-6">
                         {matches
                           .slice((currentPage - 1) * matchesPerPage, currentPage * matchesPerPage)
-                          .map((match) => {
-                            // Always show the selected fruit on the left
-                            // If selected fruit is the orange in this match, swap the props
-                            const shouldSwap = selectedFruit?.id === match.orange.id;
-
-                            return (
-                              <MatchComparisonCard
-                                key={match.id}
-                                apple={shouldSwap ? match.orange : match.apple}
-                                orange={shouldSwap ? match.apple : match.orange}
-                                mutualScore={match.mutualScore}
-                                appleToOrangeScore={shouldSwap ? match.orangeToAppleScore : match.appleToOrangeScore}
-                                orangeToAppleScore={shouldSwap ? match.appleToOrangeScore : match.orangeToAppleScore}
-                                appleToOrangeCompleteness={shouldSwap ? match.orangeToAppleCompleteness : match.appleToOrangeCompleteness}
-                                orangeToAppleCompleteness={shouldSwap ? match.appleToOrangeCompleteness : match.orangeToAppleCompleteness}
-                                combinedCompleteness={match.combinedCompleteness}
-                                announcement={match.announcement}
-                                createdAt={match.createdAt}
-                              />
-                            );
-                          })}
+                          .map((match) => (
+                            <MatchComparisonCard
+                              key={match.id}
+                              apple={match.apple}
+                              orange={match.orange}
+                              mutualScore={match.mutualScore}
+                              appleToOrangeScore={match.appleToOrangeScore}
+                              orangeToAppleScore={match.orangeToAppleScore}
+                              appleToOrangeCompleteness={match.appleToOrangeCompleteness}
+                              orangeToAppleCompleteness={match.orangeToAppleCompleteness}
+                              combinedCompleteness={match.combinedCompleteness}
+                              announcement={match.announcement}
+                              createdAt={match.createdAt}
+                            />
+                          ))}
                       </div>
 
                       {/* Pagination Controls */}
