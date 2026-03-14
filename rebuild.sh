@@ -8,9 +8,9 @@
 # Use this when you've changed backend/frontend code and need fresh images.
 #
 # Usage:
-#   ./rebuild.sh              # Rebuild all images
-#   ./rebuild.sh backend      # Rebuild only backend
-#   ./rebuild.sh frontend     # Rebuild only frontend
+#   ./rebuild.sh                        # Rebuild all images
+#   ./rebuild.sh matchmaking-backend    # Rebuild only backend
+#   ./rebuild.sh matchmaking-frontend   # Rebuild only frontend
 #
 # Note: Always uses --no-cache for clean builds
 #
