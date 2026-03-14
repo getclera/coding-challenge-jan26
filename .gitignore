@@ -47,3 +47,10 @@ coverage/
 *.log
 .vercel
 
+# Documentation (exclude generated/verbose docs, keep essential ones)
+docs/*.md
+!docs/CODE_CHALLENGE_INSTRUCTIONS.md
+!docs/DEVIATIONS.md
+!docs/REQUIREMENTS.md
+!docs/reference/
+
