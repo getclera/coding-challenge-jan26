@@ -11,8 +11,9 @@
  */
 
 import { Surreal } from "jsr:@surrealdb/surrealdb";
+import { generateSeededFruitName } from "../supabase/functions/_shared/fruitNames.ts";
 
-const DB_URL = "http://127.0.0.1:8000/rpc";
+const DB_URL = Deno.env.get("SURREALDB_URL") || "http://127.0.0.1:8000/rpc";
 const DB_USER = "root";
 const DB_PASS = "root";
 const DB_NS = "matchmaking";
@@ -52,7 +53,10 @@ interface FruitPreferences {
 interface SeedFruit {
   type: "apple" | "orange";
   attributes: FruitAttributes;
-  preferences: FruitPreferences;
+  preferences: {
+    must_haves: FruitPreferences;
+    nice_to_haves: FruitPreferences;
+  };
 }
 
 // ============================================================================
@@ -107,9 +111,18 @@ async function setupDatabase() {
 async function defineSchema(db: Surreal) {
   console.log("📐 Defining schema...");
 
+  // Create namespace and database if they don't exist
+  await db.query(`DEFINE NAMESPACE IF NOT EXISTS matchmaking`);
+  await db.query(`DEFINE DATABASE IF NOT EXISTS fruits`);
+
   // Remove existing tables to start fresh
-  await db.query(`REMOVE TABLE IF EXISTS fruit`);
-  await db.query(`REMOVE TABLE IF EXISTS match`);
+  try {
+    await db.query(`REMOVE TABLE IF EXISTS fruit`);
+    await db.query(`REMOVE TABLE IF EXISTS match`);
+  } catch (e) {
+    // Ignore errors if tables don't exist
+    console.log("  (Skipping table removal - fresh database)");
+  }
 
   // Define fruit table (SCHEMALESS for simplicity - we'll enforce structure in code)
   await db.query(`
@@ -144,7 +157,7 @@ async function loadSeedData(db: Surreal) {
   console.log("📦 Loading seed data...");
 
   // Read the seed data file
-  const seedDataPath = new URL("../data/raw_apples_and_oranges.json", import.meta.url);
+  const seedDataPath = new URL("../data/dataset-modified.json", import.meta.url);
   const seedDataText = await Deno.readTextFile(seedDataPath);
   const seedFruits: SeedFruit[] = JSON.parse(seedDataText);
 
@@ -154,12 +167,21 @@ async function loadSeedData(db: Surreal) {
   let applesLoaded = 0;
   let orangesLoaded = 0;
 
-  for (const fruit of seedFruits) {
+  for (let i = 0; i < seedFruits.length; i++) {
+    const fruit = seedFruits[i];
+
+    // Convert snake_case to camelCase for preferences
+    const structuredPreferences = {
+      mustHaves: fruit.preferences.must_haves || {},
+      niceToHaves: fruit.preferences.nice_to_haves || {}
+    };
+
     await db.create("fruit", {
       type: fruit.type,
+      name: generateSeededFruitName(fruit.type, i),  // Seeded random name
       verified: true,  // Mark seed data as verified
       attributes: fruit.attributes,
-      preferences: fruit.preferences,
+      preferences: structuredPreferences,  // Use structured format with mustHaves/niceToHaves
       communication: null,  // Seed data doesn't have natural language descriptions
       createdAt: new Date(),
     });
