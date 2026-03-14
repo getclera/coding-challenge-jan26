@@ -185,7 +185,7 @@ function ComparisonRow({ result, attributeKey }: { result: ComparisonResult; att
         )}
       </div>
 
-      {/* Preference (What they want) */}
+      {/* Preference (What self wants) */}
       <div className="font-mono text-purple-700 dark:text-purple-300">
         {result.preference}
       </div>
@@ -195,7 +195,7 @@ function ComparisonRow({ result, attributeKey }: { result: ComparisonResult; att
         <StatusIcon status={result.status} />
       </div>
 
-      {/* Actual Value (What they have) */}
+      {/* Actual Value (What partner has) */}
       <div className="font-mono text-blue-700 dark:text-blue-300">
         {result.actual}
       </div>
@@ -284,7 +284,7 @@ function FruitPerspective({
             <div>Attribute</div>
             <div>Wants</div>
             <div></div>
-            <div>Has</div>
+            <div>Partner Has</div>
           </div>
           <div className="px-3">
             {mustHaves.map(([key, result]) => (
@@ -313,7 +313,7 @@ function FruitPerspective({
             <div>Attribute</div>
             <div>Wants</div>
             <div></div>
-            <div>Has</div>
+            <div>Partner Has</div>
           </div>
           <div className="px-3">
             {niceToHaves.map(([key, result]) => (
