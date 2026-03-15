@@ -64,7 +64,7 @@ const SCORE_THRESHOLDS = {
 };
 
 const COMPLETENESS_THRESHOLDS = {
-  HIGH: 75,
+  HIGH: 80,  // Changed from 75 to ensure REQUEST_DATA triggers below 80%
   MEDIUM: 50,
 };
 
@@ -172,24 +172,24 @@ const DECISION_GRID: Record<Level, Record<Level, MatchDecision>> = {
       icon: "⭐⭐",
       showToUser: true,
       recommendationTemplate:
-        "Uncertain fit. Scores {score}% on preferences with moderate data ({completeness}% completeness). Worth exploring but proceed cautiously.",
+        "Tentative match. Scores {score}% on preferences with moderate data ({completeness}% completeness). Could work but needs more evaluation.",
     },
     LOW: {
-      action: "REQUEST_DATA",
+      action: "TENTATIVE",
       priority: 6,
-      stars: 0,
-      icon: "📋",
+      stars: 2,
+      icon: "⭐⭐",
       showToUser: true,
       recommendationTemplate:
-        "Unclear match. Scores {score}% but we're missing {missing_count} key data points ({completeness}% completeness). More information needed to properly assess compatibility.",
+        "Tentative match. Scores {score}% on preferences but limited data ({completeness}% completeness). More information would help assess compatibility.",
     },
   },
   LOW: {
     HIGH: {
       action: "SOFT_REJECT",
       priority: 7,
-      stars: 0,
-      icon: "👎",
+      stars: 1,
+      icon: "⭐",
       showToUser: false,
       recommendationTemplate:
         "Not a strong match. Scores only {score}% on preferences with good data availability ({completeness}% completeness). Confident this isn't a good fit.",
@@ -197,11 +197,11 @@ const DECISION_GRID: Record<Level, Record<Level, MatchDecision>> = {
     MEDIUM: {
       action: "SOFT_REJECT",
       priority: 8,
-      stars: 0,
-      icon: "👎",
+      stars: 1,
+      icon: "⭐",
       showToUser: false,
       recommendationTemplate:
-        "Poor match. Scores {score}% on preferences with moderate data ({completeness}% completeness). Likely not compatible.",
+        "Weak match with incomplete data. Scores {score}% on preferences with {completeness}% completeness. More data needed, though current indicators suggest poor compatibility.",
     },
     LOW: {
       action: "HOLD",
@@ -224,6 +224,8 @@ const DECISION_GRID: Record<Level, Record<Level, MatchDecision>> = {
  *
  * Must-haves are checked FIRST - if they fail, immediately return REJECT
  * regardless of score or completeness.
+ *
+ * Zero-score matches are also REJECTED (no compatibility at all).
  */
 export function makeMatchDecision(
   score: number,
@@ -252,6 +254,20 @@ export function makeMatchDecision(
     };
   }
 
+  // Check for 0% score - absolute incompatibility (REJECT regardless of completeness)
+  if (score <= 0) {
+    return {
+      action: "REJECT",
+      priority: 98,
+      stars: 0,
+      icon: "⛔",
+      showToUser: false,
+      mustHavesPassed: true,
+      recommendationTemplate:
+        "Zero compatibility. No alignment on preferences with {completeness}% data completeness. Not a viable match.",
+    };
+  }
+
   const scoreLevel = categorizeScore(score);
   const completenessLevel = categorizeCompleteness(completeness);
 
@@ -270,26 +286,25 @@ export function makeMatchDecision(
     missingFields.candidateAttributes.length +
     missingFields.seekerAttributes.length;
 
-  // Add data request if needed
-  if (totalMissing > 0 && decision.action === "REQUEST_DATA") {
+  // Add data request to ALL decisions when completeness < 100%
+  // "Need Data" is orthogonal to the star rating - it's a flag, not a decision type
+  if (completeness < 100 && totalMissing > 0) {
     const impact: "HIGH" | "MEDIUM" | "LOW" =
       scoreLevel === "HIGH" ? "HIGH" : scoreLevel === "MEDIUM" ? "MEDIUM" : "LOW";
+
+    const promptMessage =
+      scoreLevel === "HIGH"
+        ? `To confirm this promising match, please provide: ${missingFields.candidateAttributes.join(", ")}`
+        : scoreLevel === "MEDIUM"
+        ? `To better evaluate this match, please provide: ${missingFields.candidateAttributes.join(", ")}`
+        : `To properly assess this match, please provide: ${missingFields.candidateAttributes.join(", ")}`;
 
     decision.dataRequest = {
       needed: true,
       impact,
       missingFields,
-      promptTemplate: `To ${impact === "HIGH" ? "confirm this promising" : "properly evaluate this"} match, please provide: ${missingFields.candidateAttributes.join(", ")}`,
+      promptTemplate: promptMessage,
       ctaButton: impact === "HIGH" ? "Complete Profile to Confirm Match" : "Add Missing Data",
-    };
-  } else if (totalMissing > 0 && decision.action === "CAUTIOUS_RECOMMEND") {
-    // Also add data request for cautious recommendations
-    decision.dataRequest = {
-      needed: true,
-      impact: "HIGH",
-      missingFields,
-      promptTemplate: `This looks like a great match! To confirm with high confidence, please provide: ${missingFields.candidateAttributes.join(", ")}`,
-      ctaButton: "Complete Profile to Confirm Match",
     };
   }
 
