@@ -55,8 +55,11 @@ podman-compose logs -f    # View logs
 ### Key Features
 
 - **Must-Haves vs Nice-to-Haves**: Separates deal-breaker requirements from flexible preferences
-- **Decision Matrix**: 9 action types from STRONG_RECOMMEND to REJECT based on score and data completeness
-- **Confidence Scoring**: Tracks how certain the system is about each match
+- **Decision Matrix**: 8 decision types with star ratings (5-star to 0-star) based on match quality
+- **Orthogonal Data Flags**: "Needs Data" badge appears on any match with <100% completeness
+- **Complete Observability**: All matches stored regardless of score (even 0% matches)
+- **Smart Announcements**: LLM announcements only generated for viable matches (score > 0)
+- **Pagination**: 15 matches per page with smart navigation controls
 - **Background Scheduler**: Automatically generates new matches every 60 seconds
 - **Real-Time Metrics**: Track total fruits, matches, and system performance
 - **Fully Containerized**: One-command deployment with podman-compose
@@ -127,8 +130,7 @@ OLLAMA_COMPUTE=cpu           # cpu or gpu
 SCHEDULE_INTERVAL=60000      # Milliseconds between matches
 
 # Matchmaking
-MIN_SCORE_THRESHOLD=30       # Don't store matches below this
-MAX_MATCHES_TO_STORE=5       # Max matches per fruit
+MAX_MATCHES_TO_STORE=20      # Max matches per fruit (all stored regardless of score)
 ```
 
 ### Ollama GPU Support
@@ -172,16 +174,19 @@ environment:
 coding-challenge-jan26/
 ├── frontend/                          # Next.js application
 │   ├── app/
-│   │   ├── dashboard/                 # Main dashboard
-│   │   │   ├── page.tsx              # Dashboard UI
-│   │   │   ├── inspect/page.tsx      # Match inspection
+│   │   ├── dashboard/                 # Unified dashboard
+│   │   │   ├── page.tsx              # Main dashboard with expandable table
+│   │   │   ├── inspect/page.tsx      # Redirects to main dashboard
 │   │   │   └── loader.ts             # Server-side data
 │   │   └── layout.tsx                # Root layout
 │   ├── components/                    # React components
-│   │   ├── conversation-visualizer.tsx
-│   │   ├── match-card.tsx
-│   │   ├── match-comparison-card.tsx
-│   │   └── metrics-dashboard.tsx
+│   │   ├── expandable-match-table.tsx    # NEW: Table with expandable rows
+│   │   ├── decision-metrics-header.tsx   # NEW: Decision counts + completeness
+│   │   ├── fruit-selection-modal.tsx     # NEW: Modal for fruit filtering
+│   │   ├── match-comparison-card.tsx     # Detailed match view
+│   │   ├── conversation-visualizer.tsx   # (Legacy - kept for reference)
+│   │   ├── match-card.tsx               # (Legacy - kept for reference)
+│   │   └── metrics-dashboard.tsx        # (Legacy - kept for reference)
 │   └── lib/                          # Frontend utilities
 │       ├── api.ts                    # API client
 │       ├── store.ts                  # Zustand store
@@ -257,9 +262,12 @@ coding-challenge-jan26/
 1. First time: `./setup.sh` (install & build)
 2. Start the system: `./start.sh`
 3. Open http://localhost:3000
-4. Click "New Apple" or "New Orange" to generate a fruit and see matches
-5. View metrics updating in real-time
-6. Navigate to "Inspect Pairings" to see all matches
+4. View the unified dashboard with:
+   - **Decision metrics** showing match quality distribution and mean completeness
+   - **All matches** in an expandable table (click any row to see details)
+   - **Fruit filter** - click "Select Fruit" to filter matches by specific fruit
+5. Click "New Apple" or "New Orange" to generate new fruits and find matches
+6. Metrics auto-refresh every 5 seconds
 7. Stop when done: `./stop.sh`
 
 ### API Endpoints
@@ -366,13 +374,18 @@ See: `MATCHING_ALGORITHM.md` for full details
 
 **Score × Completeness Grid:**
 
-| Score↓ / Complete→ | HIGH (≥75%) | MEDIUM (50-75%) | LOW (<50%) |
+| Score↓ / Complete→ | HIGH (≥80%) | MEDIUM (50-80%) | LOW (<50%) |
 |-------------------|-------------|-----------------|------------|
 | **HIGH (≥70%)** | ⭐⭐⭐⭐⭐ STRONG | ⭐⭐⭐⭐ RECOMMEND | ⭐⭐⭐ CAUTIOUS |
-| **MEDIUM (40-70%)** | ⭐⭐⭐ MODERATE | ⭐⭐ TENTATIVE | 📋 REQUEST DATA |
-| **LOW (<40%)** | 👎 SOFT REJECT | 👎 SOFT REJECT | ⏸️ HOLD |
+| **MEDIUM (40-70%)** | ⭐⭐⭐ MODERATE | ⭐⭐ TENTATIVE | ⭐⭐ TENTATIVE |
+| **LOW (1-39%)** | ⭐ SOFT REJECT | ⭐ SOFT REJECT | ⏸️ HOLD |
+| **ZERO (0%)** | ⛔ REJECT | ⛔ REJECT | ⛔ REJECT |
 
-See: `DECISION_MATRIX_DESIGN.md` for full details
+**Data Flag:**
+- 📋 "Needs Data" badge appears on any match with <100% completeness
+- Orthogonal to star rating - not a decision type
+
+See: `DECISION_MATRIX_DESIGN.md` for details
 
 ### 3. LLM Announcements
 
@@ -475,6 +488,41 @@ See `DOCKER_SETUP.md` for comprehensive troubleshooting guide.
 ## License
 
 This is a code challenge project. No license specified.
+
+---
+
+## Recent Updates
+
+### Version 2.1 (2026-03-15)
+
+**Decision Matrix Restructure:**
+- "Needs Data" now orthogonal to star ratings (flag, not decision type)
+- 0% matches → REJECT (hard reject)
+- Added TENTATIVE (2 stars) for medium matches
+- SOFT_REJECT now 1 star (differentiates from hard REJECT)
+- All matches stored regardless of score (full observability)
+- Announcements only for score > 0 (cost optimization)
+
+**UI Updates:**
+- Default sort: highest score first
+- Pagination: 15 items per page
+- "Needs Data" badge shown alongside stars when completeness < 100%
+- Compact filter controls
+
+### Version 2.0 (2026-03-15)
+
+**Unified Dashboard:**
+- Merged dashboard/inspect into single view
+- Expandable table rows with full match details
+- Decision metrics header
+- Name/decision/sort filters
+- Auto-refresh every 5s
+
+**Components:**
+- `ExpandableMatchTable`, `DecisionMetricsHeader`, `MatchFilters`
+
+**API:**
+- `/api/matches` - enriched matches with decisions
 
 ---
 
