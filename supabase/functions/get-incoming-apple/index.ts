@@ -76,15 +76,13 @@ Deno.serve(async (req) => {
         preferences: apple.preferences,
       };
 
-      const matches = findBestMatches(appleForMatching, orangeCandidates, 5);
+      const matches = findBestMatches(appleForMatching, orangeCandidates, orangeCandidates.length);
 
-      // Step 5: Store all matches above threshold (not just top match)
-      const MIN_SCORE_THRESHOLD = 30; // Store matches with at least 30% mutual score
-      const MAX_MATCHES_TO_STORE = 5; // Limit to top 5 matches per fruit
+      // Step 5: Store ALL matches for full observability (no score threshold)
+      // This allows tracking of poor matches and provides complete visibility
+      const MAX_MATCHES_TO_STORE = 20; // Limit to top 20 matches per fruit to prevent database bloat
 
-      const matchesToStore = matches
-        .filter(m => m.score.combined.score >= MIN_SCORE_THRESHOLD)
-        .slice(0, MAX_MATCHES_TO_STORE);
+      const matchesToStore = matches.slice(0, MAX_MATCHES_TO_STORE);
 
       const storedMatches = [];
       let topMatchAnnouncement: string | null = null;
@@ -102,18 +100,19 @@ Deno.serve(async (req) => {
 
         if (orange) {
           try {
+            // Calculate decision for all matches
+            const decision = makeCombinedDecision(
+              match.score.combined.score,
+              match.score.combined.completeness,
+              storedApple.attributes,
+              storedApple.preferences,
+              orange.attributes,
+              orange.preferences
+            );
+
             // Generate announcement only for top match
             let announcement = null;
             if (isTopMatch) {
-              const decision = makeCombinedDecision(
-                match.score.combined.score,
-                match.score.combined.completeness,
-                storedApple.attributes,
-                storedApple.preferences,
-                orange.attributes,
-                orange.preferences
-              );
-
               announcement = await generateMatchAnnouncement({
                 apple: storedApple,
                 orange: orange,
@@ -123,13 +122,17 @@ Deno.serve(async (req) => {
               topMatchAnnouncement = announcement;
             }
 
-            // Store the match in database
+            // Store the match in database with decision
             const storedMatch = await createMatch(db, {
               appleId: storedApple.id,
               orangeId: orange.id,
               appleToOrangeScore: match.score.appleToOrangeScore,
               orangeToAppleScore: match.score.orangeToAppleScore,
               mutualScore: match.score.mutualScore,
+              appleToOrangeCompleteness: match.score.appleToOrange.completeness,
+              orangeToAppleCompleteness: match.score.orangeToApple.completeness,
+              combinedCompleteness: match.score.combined.completeness,
+              decision: decision,
               announcement: announcement,
             });
             storedMatches.push(storedMatch);
@@ -161,8 +164,8 @@ Deno.serve(async (req) => {
           } : null,
           storedMatches: storedMatches.length,
           message: storedMatches.length === 0
-            ? `No compatible matches found. All candidates scored below ${MIN_SCORE_THRESHOLD}% compatibility.`
-            : `Found ${storedMatches.length} compatible match(es).`,
+            ? `No matches found - no orange candidates available.`
+            : `Stored ${storedMatches.length} match(es) for observability.`,
           allMatches: matches.map((m, index) => ({
             rank: index + 1,
             score: m.score,
