@@ -68,6 +68,75 @@ async function handleRequest(req: Request): Promise<Response> {
     }
   }
 
+  // Enriched matches endpoint (with fruit data)
+  if (url.pathname === "/api/matches") {
+    try {
+      const { getDB, getFruitById } = await import("./supabase/functions/_shared/db.ts");
+      const { makeCombinedDecision } = await import("./supabase/functions/_shared/decision-matrix.ts");
+      const db = await getDB();
+      const allMatches = await db.select("match");
+
+      // Enrich matches with full fruit data
+      const enrichedMatches = await Promise.all(
+        allMatches.map(async (match: any) => {
+          const appleId = String(match.appleId);
+          const orangeId = String(match.orangeId);
+
+          const apple = await getFruitById(db, appleId);
+          const orange = await getFruitById(db, orangeId);
+
+          // If match doesn't have decision or completeness, calculate it
+          let decision = match.decision;
+          let combinedCompleteness = match.combinedCompleteness;
+          let appleToOrangeCompleteness = match.appleToOrangeCompleteness;
+          let orangeToAppleCompleteness = match.orangeToAppleCompleteness;
+
+          if (!decision && apple && orange) {
+            // Calculate completeness if missing
+            if (combinedCompleteness === undefined || combinedCompleteness === null) {
+              combinedCompleteness = 50; // Default fallback
+            }
+
+            decision = makeCombinedDecision(
+              match.mutualScore || 0,
+              combinedCompleteness,
+              apple.attributes,
+              apple.preferences,
+              orange.attributes,
+              orange.preferences
+            );
+          }
+
+          return {
+            ...match,
+            apple,
+            orange,
+            decision,
+            combinedCompleteness,
+            appleToOrangeCompleteness,
+            orangeToAppleCompleteness,
+          };
+        })
+      );
+
+      // Sort by createdAt descending
+      enrichedMatches.sort((a: any, b: any) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+
+      return new Response(JSON.stringify(enrichedMatches), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      });
+    } catch (error) {
+      console.error("Matches error:", error);
+      return new Response(JSON.stringify({ error: "Failed to get matches" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 500,
+      });
+    }
+  }
+
   // Stats endpoint
   if (url.pathname === "/api/stats") {
     try {
@@ -258,14 +327,8 @@ async function handleRequest(req: Request): Promise<Response> {
               continue;
             }
 
-            // Skip matches with 0 or very low scores
-            if (match.score.mutualScore <= 0) {
-              console.log(`⏭️ Skipping match ${i + 1}/${matches.length} with 0% score`);
-              matchStatistics["SKIPPED"] = (matchStatistics["SKIPPED"] || 0) + 1;
-              continue;
-            }
-
             // Generate decision for ALL matches (cheap, no API call)
+            // Note: We now store ALL matches regardless of score for full observability
             const decision = makeCombinedDecision(
               match.score.combined.score,
               match.score.combined.completeness,
@@ -286,29 +349,36 @@ async function handleRequest(req: Request): Promise<Response> {
             });
           }
 
-          // Second pass: generate ALL announcements concurrently
-          console.log(`🚀 Generating ${matchesToProcess.length} announcements in parallel...`);
-          const announcementPromises = matchesToProcess.map(async ({ match, matchedOrange, decision }) => {
+          // Second pass: generate announcements only for non-zero matches (to save LLM costs)
+          const matchesNeedingAnnouncements = matchesToProcess.filter(({ match }) => match.score.mutualScore > 0);
+          console.log(`🚀 Generating ${matchesNeedingAnnouncements.length} announcements in parallel (skipping ${matchesToProcess.length - matchesNeedingAnnouncements.length} zero-score matches)...`);
+
+          const announcementMap = new Map();
+          const announcementPromises = matchesNeedingAnnouncements.map(async ({ index, match, matchedOrange, decision }) => {
             try {
-              return await generateMatchAnnouncement({
+              const announcement = await generateMatchAnnouncement({
                 apple: storedApple,
                 orange: matchedOrange,
                 score: match.score,
                 decision: decision,
               });
+              announcementMap.set(index, announcement);
+              return announcement;
             } catch (error) {
               console.error("Failed to generate announcement:", error);
-              return "Match announcement unavailable.";
+              const fallback = "Match announcement unavailable.";
+              announcementMap.set(index, fallback);
+              return fallback;
             }
           });
 
-          const announcements = await Promise.all(announcementPromises);
-          console.log(`✅ Generated ${announcements.length} announcements`);
+          await Promise.all(announcementPromises);
+          console.log(`✅ Generated ${announcementMap.size} announcements`);
 
-          // Third pass: store matches to database with their announcements
+          // Third pass: store ALL matches to database (with announcements for non-zero matches only)
           for (let i = 0; i < matchesToProcess.length; i++) {
             const { index, match, matchedOrange, decision } = matchesToProcess[i];
-            const announcement = announcements[i];
+            const announcement = announcementMap.get(index) || null; // null for zero-score matches
 
             // Track top match
             if (index === 0) {
@@ -474,14 +544,8 @@ async function handleRequest(req: Request): Promise<Response> {
               continue;
             }
 
-            // Skip matches with 0 or very low scores
-            if (match.score.mutualScore <= 0) {
-              console.log(`⏭️ Skipping match ${i + 1}/${matches.length} with 0% score`);
-              matchStatistics["SKIPPED"] = (matchStatistics["SKIPPED"] || 0) + 1;
-              continue;
-            }
-
             // Generate decision for ALL matches (cheap, no API call)
+            // Note: We now store ALL matches regardless of score for full observability
             const decision = makeCombinedDecision(
               match.score.combined.score,
               match.score.combined.completeness,
@@ -502,29 +566,36 @@ async function handleRequest(req: Request): Promise<Response> {
             });
           }
 
-          // Second pass: generate ALL announcements concurrently
-          console.log(`🚀 Generating ${matchesToProcess.length} announcements in parallel...`);
-          const announcementPromises = matchesToProcess.map(async ({ match, matchedApple, decision }) => {
+          // Second pass: generate announcements only for non-zero matches (to save LLM costs)
+          const matchesNeedingAnnouncements = matchesToProcess.filter(({ match }) => match.score.mutualScore > 0);
+          console.log(`🚀 Generating ${matchesNeedingAnnouncements.length} announcements in parallel (skipping ${matchesToProcess.length - matchesNeedingAnnouncements.length} zero-score matches)...`);
+
+          const announcementMap = new Map();
+          const announcementPromises = matchesNeedingAnnouncements.map(async ({ index, match, matchedApple, decision }) => {
             try {
-              return await generateMatchAnnouncement({
+              const announcement = await generateMatchAnnouncement({
                 apple: matchedApple,
                 orange: storedOrange,
                 score: match.score,
                 decision: decision,
               });
+              announcementMap.set(index, announcement);
+              return announcement;
             } catch (error) {
               console.error("Failed to generate announcement:", error);
-              return "Match announcement unavailable.";
+              const fallback = "Match announcement unavailable.";
+              announcementMap.set(index, fallback);
+              return fallback;
             }
           });
 
-          const announcements = await Promise.all(announcementPromises);
-          console.log(`✅ Generated ${announcements.length} announcements`);
+          await Promise.all(announcementPromises);
+          console.log(`✅ Generated ${announcementMap.size} announcements`);
 
-          // Third pass: store matches to database with their announcements
+          // Third pass: store ALL matches to database (with announcements for non-zero matches only)
           for (let i = 0; i < matchesToProcess.length; i++) {
             const { index, match, matchedApple, decision } = matchesToProcess[i];
-            const announcement = announcements[i];
+            const announcement = announcementMap.get(index) || null; // null for zero-score matches
 
             // Track top match
             if (index === 0) {
