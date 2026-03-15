@@ -1,0 +1,12 @@
+# Scheduler - Background Jobs with Deno
+FROM docker.io/denoland/deno:1.43.0
+
+WORKDIR /app
+
+# Copy scheduler script
+COPY docker-entrypoint-scheduler.ts ./scheduler.ts
+
+# Expose no ports (background service)
+
+# Run scheduler
+CMD ["deno", "run", "--allow-net", "--allow-env", "scheduler.ts"]

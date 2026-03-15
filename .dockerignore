@@ -1,0 +1,42 @@
+# Dependencies
+node_modules
+.pnpm-store
+frontend/node_modules
+frontend/.next
+frontend/.turbo
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+
+# Documentation (keep for reference but don't need in containers)
+*.md
+!README.md
+
+# Development
+.vscode
+.idea
+*.swp
+*.swo
+
+# Test output
+coverage
+
+# Temporary
+tmp
+temp
+.cache

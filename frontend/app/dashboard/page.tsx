@@ -1,161 +1,234 @@
-import { Suspense } from "react";
-import { getDashboardData } from "./loader";
+"use client";
 
-// =============================================================================
-// ⚠️  DISCLAIMER
-// =============================================================================
-// This dashboard is SCAFFOLDING ONLY. Feel free to:
-// - Completely redesign the layout and components
-// - Remove any sections that don't fit your vision
-// - Add entirely new metrics and visualizations
-// - Change the styling, colors, and theme
-//
-// BE CREATIVE! This is just a starting point to get you going.
-// =============================================================================
-
-// =============================================================================
-// TYPES
-// =============================================================================
-
-// These are example types - define your own based on your solution!
-export interface MatchMetrics {
-  totalApples: number;
-  totalOranges: number;
-  totalMatches: number;
-  successRate: number;
-}
-
-// =============================================================================
-// SERVER DATA LOADING
-// =============================================================================
-
-async function DashboardContent() {
-  const data = await getDashboardData();
-
-  return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-      {/* 
-        ⚠️ EXAMPLE METRICS - Replace with your own!
-        Think about what metrics actually demonstrate your system is working well.
-        These are just placeholders to show the pattern.
-      */}
-      <MetricCard
-        title="Total Apples"
-        value={data.metrics.totalApples}
-        icon="🍎"
-        description="Apples in the system"
-      />
-      <MetricCard
-        title="Total Oranges"
-        value={data.metrics.totalOranges}
-        icon="🍊"
-        description="Oranges in the system"
-      />
-      <MetricCard
-        title="Total Matches"
-        value={data.metrics.totalMatches}
-        icon="🍐"
-        description="Successful pear-ings"
-      />
-      <MetricCard
-        title="Success Rate"
-        value={`${data.metrics.successRate}%`}
-        icon="📊"
-        description="Match success rate"
-      />
-    </div>
-  );
-}
-
-// =============================================================================
-// COMPONENTS
-// =============================================================================
-
-// ⚠️ These components are examples - build your own or modify as needed!
-
-interface MetricCardProps {
-  title: string;
-  value: string | number;
-  icon: string;
-  description: string;
-}
-
-function MetricCard({ title, value, icon, description }: MetricCardProps) {
-  return (
-    <div className="metric-card">
-      <div className="flex items-center justify-between">
-        <span className="text-2xl">{icon}</span>
-        <span className="text-xs uppercase tracking-wide text-muted">
-          {title}
-        </span>
-      </div>
-      <div className="mt-4">
-        <p className="text-3xl font-bold">{value}</p>
-        <p className="mt-1 text-sm text-muted">{description}</p>
-      </div>
-    </div>
-  );
-}
-
-function MetricCardSkeleton() {
-  return (
-    <div className="metric-card animate-pulse">
-      <div className="flex items-center justify-between">
-        <div className="h-8 w-8 rounded bg-zinc-200 dark:bg-zinc-700" />
-        <div className="h-4 w-20 rounded bg-zinc-200 dark:bg-zinc-700" />
-      </div>
-      <div className="mt-4">
-        <div className="h-8 w-24 rounded bg-zinc-200 dark:bg-zinc-700" />
-        <div className="mt-2 h-4 w-32 rounded bg-zinc-200 dark:bg-zinc-700" />
-      </div>
-    </div>
-  );
-}
-
-function DashboardSkeleton() {
-  return (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <MetricCardSkeleton key={i} />
-      ))}
-    </div>
-  );
-}
-
-/**
- * A helper component to display scaffold notes in the UI.
- * Remove this component entirely when building your solution!
- */
-function ScaffoldNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-4 rounded-lg border border-dashed border-amber-400/50 bg-amber-50/50 px-4 py-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-950/20 dark:text-amber-400">
-      <span className="mr-2">💡</span>
-      {children}
-    </div>
-  );
-}
-
-// =============================================================================
-// PAGE
-// =============================================================================
+import { useState, useEffect, useMemo } from "react";
+import { Effect } from "effect";
+import { generateNewApple, generateNewOrange } from "@/lib/api";
+import { runEffect } from "@/lib/utils";
+import { DecisionMetricsHeader } from "@/components/decision-metrics-header";
+import { ExpandableMatchTable } from "@/components/expandable-match-table";
+import { MatchFilters } from "@/components/match-filters";
+import type { Match } from "@/types/fruit";
 
 export default function DashboardPage() {
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Filter states
+  const [nameFilter, setNameFilter] = useState("");
+  const [selectedDecisions, setSelectedDecisions] = useState<string[]>([
+    "STRONG_RECOMMEND",
+    "RECOMMEND",
+    "CAUTIOUS_RECOMMEND",
+    "MODERATE_MATCH",
+    "TENTATIVE",
+    "SOFT_REJECT",
+    "HOLD",
+    "REJECT",
+    "UNKNOWN",
+  ]);
+  const [sortBy, setSortBy] = useState("score-desc");
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 15;
+
+  // Metrics
+  const [totalMatches, setTotalMatches] = useState(0);
+  const [decisionCounts, setDecisionCounts] = useState<Record<string, number>>({});
+  const [meanCompleteness, setMeanCompleteness] = useState(0);
+
+  // Load all data
+  const loadData = async () => {
+    try {
+      // Fetch matches
+      const matchesResponse = await fetch("http://localhost:54321/api/matches");
+      const matchesData = await matchesResponse.json();
+      const matchesList = Array.isArray(matchesData) ? matchesData : [];
+      setMatches(matchesList);
+
+      // Calculate metrics
+      calculateMetrics(matchesList);
+
+      setLoading(false);
+    } catch (err) {
+      console.error("Failed to load data:", err);
+      setError("Failed to load dashboard data");
+      setLoading(false);
+    }
+  };
+
+  // Calculate metrics from matches
+  const calculateMetrics = (matchesList: Match[]) => {
+    const total = matchesList.length;
+    setTotalMatches(total);
+
+    // Count decisions
+    const counts: Record<string, number> = {};
+    let totalCompleteness = 0;
+    let completenessCount = 0;
+
+    matchesList.forEach((match: any) => {
+      const action = match.decision?.action || "UNKNOWN";
+      counts[action] = (counts[action] || 0) + 1;
+
+      if (match.combinedCompleteness !== undefined && match.combinedCompleteness !== null) {
+        totalCompleteness += match.combinedCompleteness;
+        completenessCount++;
+      }
+    });
+
+    setDecisionCounts(counts);
+    setMeanCompleteness(completenessCount > 0 ? totalCompleteness / completenessCount : 0);
+  };
+
+  // Initial load
+  useEffect(() => {
+    loadData();
+
+    // Poll for updates every 5 seconds
+    const interval = setInterval(() => {
+      loadData();
+    }, 5000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [nameFilter, selectedDecisions, sortBy]);
+
+  // Filter and sort matches
+  const filteredAndSortedMatches = useMemo(() => {
+    let filtered = matches;
+
+    // Filter by name
+    if (nameFilter.trim()) {
+      const searchTerm = nameFilter.toLowerCase();
+      filtered = filtered.filter((match) => {
+        const appleName = match.apple?.name?.toLowerCase() || "";
+        const orangeName = match.orange?.name?.toLowerCase() || "";
+        const matchId = match.id?.toLowerCase() || "";
+        const appleId = match.appleId?.toLowerCase() || "";
+        const orangeId = match.orangeId?.toLowerCase() || "";
+
+        return (
+          appleName.includes(searchTerm) ||
+          orangeName.includes(searchTerm) ||
+          matchId.includes(searchTerm) ||
+          appleId.includes(searchTerm) ||
+          orangeId.includes(searchTerm)
+        );
+      });
+    }
+
+    // Filter by decision
+    if (selectedDecisions.length > 0) {
+      filtered = filtered.filter((match: any) => {
+        const action = match.decision?.action || "UNKNOWN";
+        return selectedDecisions.includes(action);
+      });
+    }
+
+    // Sort
+    const sorted = [...filtered];
+    switch (sortBy) {
+      case "date-desc":
+        sorted.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        break;
+      case "date-asc":
+        sorted.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+        break;
+      case "score-desc":
+        sorted.sort((a, b) => (b.mutualScore || 0) - (a.mutualScore || 0));
+        break;
+      case "score-asc":
+        sorted.sort((a, b) => (a.mutualScore || 0) - (b.mutualScore || 0));
+        break;
+      case "completeness-desc":
+        sorted.sort((a, b) => (b.combinedCompleteness || 0) - (a.combinedCompleteness || 0));
+        break;
+      case "completeness-asc":
+        sorted.sort((a, b) => (a.combinedCompleteness || 0) - (b.combinedCompleteness || 0));
+        break;
+    }
+
+    return sorted;
+  }, [matches, nameFilter, selectedDecisions, sortBy]);
+
+  // Paginate filtered results
+  const paginatedMatches = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const endIndex = startIndex + ITEMS_PER_PAGE;
+    return filteredAndSortedMatches.slice(startIndex, endIndex);
+  }, [filteredAndSortedMatches, currentPage, ITEMS_PER_PAGE]);
+
+  // Calculate total pages
+  const totalPages = Math.ceil(filteredAndSortedMatches.length / ITEMS_PER_PAGE);
+
+  // Handle fruit generation
+  const handleGenerateFruit = async (type: "apple" | "orange") => {
+    setIsGenerating(true);
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      const effect = type === "apple" ? generateNewApple() : generateNewOrange();
+      const response = await runEffect(effect);
+
+      if (response.success) {
+        setSuccessMessage(
+          `🎉 Successfully generated new ${type}! Found ${response.allMatches?.length || 0} matches.`
+        );
+
+        // Reload data to show new fruit and matches
+        await loadData();
+
+        // Auto-dismiss success message after 5 seconds
+        setTimeout(() => setSuccessMessage(null), 5000);
+      }
+    } catch (err) {
+      console.error(`Failed to generate ${type}:`, err);
+      setError(err instanceof Error ? err.message : `Failed to generate ${type}`);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen">
-      {/* Header - Feel free to redesign! */}
+    <div className="min-h-screen bg-gradient-to-br from-zinc-50 to-zinc-100 dark:from-zinc-900 dark:to-zinc-950">
+      {/* Header */}
       <header className="border-b border-zinc-200 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
         <div className="mx-auto max-w-7xl px-6 py-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">
-                🍎 Matchmaking Dashboard 🍊
+              <h1 className="bg-gradient-to-r from-red-600 via-orange-500 to-green-600 bg-clip-text text-3xl font-bold tracking-tight text-transparent">
+                Matchmaking Dashboard
               </h1>
               <p className="mt-1 text-sm text-muted">
-                Creating perfect pears, one match at a time
+                AI-powered fruit pairing with decision matrix analysis
               </p>
             </div>
-            <div className="flex items-center gap-4">
-              <button className="btn-primary">New Conversation</button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => handleGenerateFruit("apple")}
+                disabled={isGenerating}
+                className="btn-primary flex items-center gap-2"
+              >
+                <span>🍎</span>
+                <span>New Apple</span>
+              </button>
+              <button
+                onClick={() => handleGenerateFruit("orange")}
+                disabled={isGenerating}
+                className="btn-secondary flex items-center gap-2"
+              >
+                <span>🍊</span>
+                <span>New Orange</span>
+              </button>
             </div>
           </div>
         </div>
@@ -163,133 +236,142 @@ export default function DashboardPage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-6 py-8">
+        {/* Messages */}
+        {error && (
+          <div className="mb-6 rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/20 dark:text-red-400">
+            <span className="mr-2">⚠️</span>
+            {error}
+          </div>
+        )}
+
+        {successMessage && (
+          <div className="mb-6 rounded-lg border-2 border-green-300 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950/20 dark:text-green-400">
+            {successMessage}
+          </div>
+        )}
+
+        {isGenerating && (
+          <div className="mb-6 rounded-lg border-2 border-blue-300 bg-blue-50 px-4 py-3 text-sm text-blue-700 dark:border-blue-800 dark:bg-blue-950/20 dark:text-blue-400">
+            <div className="flex items-center gap-2">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-300 border-t-blue-600 dark:border-blue-700 dark:border-t-blue-400" />
+              <span>Generating fruit and finding matches...</span>
+            </div>
+          </div>
+        )}
+
         {/* Metrics Section */}
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">Overview Metrics</h2>
-          <ScaffoldNote>
-            <strong>This entire section is just an example!</strong> Think about
-            what metrics actually prove your matchmaking system works well.
-            Quality over quantity - pick metrics that tell a compelling story.
-          </ScaffoldNote>
-          <Suspense fallback={<DashboardSkeleton />}>
-            <DashboardContent />
-          </Suspense>
+          <DecisionMetricsHeader
+            totalMatches={totalMatches}
+            decisionCounts={decisionCounts}
+            meanCompleteness={meanCompleteness}
+          />
         </section>
 
-        {/* Visualization Section */}
+        {/* Filters Section */}
         <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">
-            Matchmaking Visualization
-          </h2>
-          <ScaffoldNote>
-            <strong>Build whatever visualization makes sense for your solution!</strong>{" "}
-            This could be a chat interface, a network graph, a timeline, an
-            animation - get creative and show off your approach.
-          </ScaffoldNote>
-          <div className="card min-h-[400px]">
-            <div className="flex h-full items-center justify-center text-muted">
-              <div className="text-center">
-                <p className="text-4xl">🎯</p>
-                <p className="mt-4 text-lg font-medium">Visualization Area</p>
-                <p className="mt-2 max-w-md text-sm">
-                  Replace this with your own visualization. The README mentions
-                  &quot;you may choose the medium&quot; - so be creative!
-                </p>
-              </div>
-            </div>
-          </div>
+          <MatchFilters
+            nameFilter={nameFilter}
+            onNameFilterChange={setNameFilter}
+            selectedDecisions={selectedDecisions}
+            onDecisionsChange={setSelectedDecisions}
+            sortBy={sortBy}
+            onSortChange={setSortBy}
+          />
         </section>
 
-        {/* Recent Matches Section */}
-        <section className="mb-8">
-          <h2 className="mb-4 text-lg font-semibold">Recent Matches</h2>
-          <ScaffoldNote>
-            <strong>A table might not be the best way to show matches.</strong>{" "}
-            Consider cards, a feed, or something more visual. You decide what
-            data to show and how to present it.
-          </ScaffoldNote>
-          <div className="card">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-zinc-200 dark:border-zinc-700">
-                    <th className="px-4 py-3 text-left text-sm font-medium text-muted">
-                      Apple
-                    </th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-muted">
-                      Orange
-                    </th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-muted">
-                      Match Score
-                    </th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-muted">
-                      Status
-                    </th>
-                    <th className="px-4 py-3 text-left text-sm font-medium text-muted">
-                      Created At
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-8 text-center text-sm text-muted"
-                    >
-                      No matches yet. Start a new conversation to create your
-                      first pear! 🍐
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        {/* Analytics Section */}
+        {/* Matches Table */}
         <section>
-          <h2 className="mb-4 text-lg font-semibold">Analytics</h2>
-          <ScaffoldNote>
-            <strong>
-              These chart placeholders are arbitrary examples - don&apos;t feel bound
-              to them!
-            </strong>{" "}
-            Design analytics that demonstrate YOUR system&apos;s performance. What
-            metrics convince YOU that the matchmaking is working well?
-          </ScaffoldNote>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="card min-h-[300px]">
-              <h3 className="mb-4 font-medium text-muted">
-                Example: Match Quality Distribution
-              </h3>
-              <div className="flex h-full items-center justify-center text-muted">
-                <p className="text-sm">
-                  Replace with your own analytics component
-                </p>
-              </div>
-            </div>
-            <div className="card min-h-[300px]">
-              <h3 className="mb-4 font-medium text-muted">
-                Example: Matches Over Time
-              </h3>
-              <div className="flex h-full items-center justify-center text-muted">
-                <p className="text-sm">
-                  Replace with your own analytics component
-                </p>
-              </div>
-            </div>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-semibold">
+              All Matches ({filteredAndSortedMatches.length})
+            </h2>
+            {filteredAndSortedMatches.length < totalMatches && (
+              <span className="text-sm text-muted">
+                Filtered: {filteredAndSortedMatches.length} of {totalMatches} total
+              </span>
+            )}
           </div>
-        </section>
 
-        {/* Footer Note */}
-        <footer className="mt-12 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 px-6 py-4 text-center text-sm text-muted dark:border-zinc-700 dark:bg-zinc-900">
-          <p className="font-medium">🚀 This entire dashboard is just scaffolding!</p>
-          <p className="mt-1">
-            Feel free to completely redesign, restructure, or rebuild from
-            scratch.
-          </p>
-        </footer>
+          <ExpandableMatchTable matches={paginatedMatches} loading={loading} />
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-2">
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+              >
+                ← Previous
+              </button>
+
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                  // Show first page, last page, current page, and pages around current
+                  const showPage =
+                    page === 1 ||
+                    page === totalPages ||
+                    (page >= currentPage - 1 && page <= currentPage + 1);
+
+                  const showEllipsis =
+                    (page === currentPage - 2 && currentPage > 3) ||
+                    (page === currentPage + 2 && currentPage < totalPages - 2);
+
+                  if (showEllipsis) {
+                    return (
+                      <span key={page} className="px-2 text-muted">
+                        ...
+                      </span>
+                    );
+                  }
+
+                  if (!showPage) return null;
+
+                  return (
+                    <button
+                      key={page}
+                      onClick={() => setCurrentPage(page)}
+                      className={`min-w-[40px] rounded-lg border px-3 py-2 text-sm font-medium ${
+                        currentPage === page
+                          ? "border-blue-500 bg-blue-500 text-white dark:border-blue-600 dark:bg-blue-600"
+                          : "border-zinc-300 bg-white hover:bg-zinc-50 dark:border-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages}
+                className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+              >
+                Next →
+              </button>
+
+              <span className="ml-4 text-sm text-muted">
+                Page {currentPage} of {totalPages} ({filteredAndSortedMatches.length} matches)
+              </span>
+            </div>
+          )}
+        </section>
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-zinc-200 bg-white/50 py-6 dark:border-zinc-800 dark:bg-zinc-900/50">
+        <div className="mx-auto max-w-7xl px-6 text-center text-sm text-muted">
+          <p className="font-medium">🎯 Decision Matrix Powered Matchmaking</p>
+          <p className="mt-1">
+            Backend: SurrealDB + Edge Functions + LLM | Frontend: Next.js + React
+          </p>
+          <p className="mt-1 text-xs">
+            Auto-refreshes every 5 seconds • Completeness threshold: 80%
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

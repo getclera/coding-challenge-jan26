@@ -1,0 +1,7 @@
+{
+  "nodeModulesDir": "auto",
+  "unstable": ["ffi", "kv"],
+  "tasks": {
+    "dev": "deno run --allow-all docker-entrypoint-backend.ts"
+  }
+}
