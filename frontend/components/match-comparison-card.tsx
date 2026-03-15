@@ -265,7 +265,7 @@ function FruitPerspective({
         </p>
       </div>
 
-      {/* Must-Haves Section */}
+      {/* Must-Haves Section - Always render for vertical alignment */}
       {!hasPreferences ? (
         <div className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center dark:border-zinc-700 dark:bg-zinc-800/30">
           <p className="text-sm text-muted">{selfType} has no preferences</p>
@@ -298,8 +298,12 @@ function FruitPerspective({
         </div>
       )}
 
-      {/* Nice-to-Haves Section */}
-      {!hasPreferences ? null : niceToHaves.length > 0 ? (
+      {/* Nice-to-Haves Section - Always render for vertical alignment */}
+      {!hasPreferences ? (
+        <div className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center dark:border-zinc-700 dark:bg-zinc-800/30">
+          <p className="text-sm text-muted">No preferences</p>
+        </div>
+      ) : niceToHaves.length > 0 ? (
         <div className="rounded-lg border border-purple-200 bg-purple-50/30 dark:border-purple-900 dark:bg-purple-950/20">
           <div className="border-b border-purple-200 px-3 py-2 dark:border-purple-900">
             <div className="flex items-center gap-2">
