@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getDashboardData, type DashboardMetrics, type TopPair } from "./loader";
+import { getDashboardData, type TopPair } from "./loader";
 import { ConversationPanel } from "./ConversationPanel";
 import { ClientMetricsSection } from "./ClientMetricsSection";
 

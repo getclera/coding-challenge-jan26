@@ -60,7 +60,7 @@ describe("fetchJson", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
-      vi.fn((url: string, _options?: RequestInit) => {
+      vi.fn((url: string) => {
         if (url === baseUrl) {
           return Promise.resolve({
             ok: true,

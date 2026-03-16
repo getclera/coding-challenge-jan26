@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import {
   useMatchmakingStore,
   type ConversationMessage,
@@ -62,7 +62,7 @@ export function ConversationPanel() {
       top: container.scrollHeight,
       behavior: "smooth",
     });
-  }, [activeConversationId, activeConversation?.messages.length]);
+  }, [activeConversation, activeConversationId, activeConversation?.messages.length]);
 
   const startPolling = useCallback(
     (runId: string) => {
@@ -114,12 +114,13 @@ export function ConversationPanel() {
   );
 
   useEffect(() => {
+    const pollers = pollersRef.current;
     return () => {
-      for (const { intervalId, controller } of pollersRef.current.values()) {
+      for (const { intervalId, controller } of pollers.values()) {
         clearInterval(intervalId);
         controller.abort();
       }
-      pollersRef.current.clear();
+      pollers.clear();
     };
   }, []);
 
