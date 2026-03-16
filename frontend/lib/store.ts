@@ -83,7 +83,7 @@ const initialState = {
 
 export const useMatchmakingStore = create<MatchmakingState>()(
   devtools(
-    (set, get) => ({
+    (set) => ({
       ...initialState,
 
         setMatches: (matches) => set({ matches }),

@@ -1,8 +1,6 @@
 import { assertEquals } from "std/assert";
 
 Deno.test("get-matchmaking-result - returns 400 if runId is missing", async () => {
-  const req = new Request("http://localhost:54321/functions/v1/get-matchmaking-result");
-  
   // We need to import the handler or serve it in a way that we can test it.
   // Since Deno.serve is called directly in index.ts, we might need to refactor 
   // or use a more integration-like approach.

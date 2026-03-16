@@ -19,7 +19,7 @@ const SURREAL_DB = Deno.env.get("SURREAL_DB") ?? "main";
 // Types
 // ============================================================================
 
-import type { SurrealResponse, SurrealError } from "../../../lib/types.ts";
+import type { SurrealResponse } from "../../../lib/types.ts";
 
 // ============================================================================
 // Client

@@ -4,7 +4,6 @@ import {
   scoreBoolean, 
   scoreEnum, 
   matchFruit,
-  WEIGHTS 
 } from "./matching.ts";
 import type { Fruit, FruitRecord } from "./types.ts";
 

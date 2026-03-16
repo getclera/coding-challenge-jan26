@@ -6,8 +6,13 @@ vi.mock("./lib/surrealdb.ts", () => ({
   querySurreal: vi.fn(),
 }));
 
+interface TaskConfig {
+  id: string;
+  run: (payload: unknown) => Promise<unknown>;
+}
+
 vi.mock("@trigger.dev/sdk/v3", () => ({
-  task: (config: any) => config,
+  task: (config: TaskConfig) => config,
   logger: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -17,13 +22,29 @@ vi.mock("@trigger.dev/sdk/v3", () => ({
 
 import { querySurreal } from "./lib/surrealdb.ts";
 
+interface MockMatch {
+    candidateId: string;
+    mutualScore: number;
+}
+
+interface MockTaskResponse {
+    fruitType: string | null;
+    matches: MockMatch[];
+}
+
+interface MockTask {
+    run: (payload: unknown) => Promise<MockTaskResponse>;
+}
+
+const task = computeFruitMatchesTask as unknown as MockTask;
+
 describe("Trigger.dev Tasks - computeFruitMatchesTask", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it("should return empty response if payload is missing", async () => {
-    const result = await (computeFruitMatchesTask as any).run(undefined);
+    const result = await task.run(undefined);
     expect(result.matches).toHaveLength(0);
     expect(result.fruitType).toBeNull();
   });
@@ -32,6 +53,7 @@ describe("Trigger.dev Tasks - computeFruitMatchesTask", () => {
     const payload = {
       fruitId: "apple:1",
       fruit: {
+        id: "apple:1",
         type: "apple",
         attributes: {
           size: 10,
@@ -68,10 +90,10 @@ describe("Trigger.dev Tasks - computeFruitMatchesTask", () => {
       },
     ];
 
-    (querySurreal as any).mockResolvedValueOnce([{ result: mockCandidates }]);
-    (querySurreal as any).mockResolvedValue(true); // For the RELATE queries
+    vi.mocked(querySurreal).mockResolvedValueOnce([{ result: mockCandidates, status: "OK", time: "1ms" }]);
+    vi.mocked(querySurreal).mockResolvedValue([{ result: true, status: "OK", time: "1ms" }]); // For the RELATE queries
 
-    const result = await (computeFruitMatchesTask as any).run(payload);
+    const result = await task.run(payload);
 
     expect(querySurreal).toHaveBeenCalled();
     expect(result.matches).toHaveLength(1);
@@ -90,9 +112,9 @@ describe("Trigger.dev Tasks - computeFruitMatchesTask", () => {
       },
     };
 
-    (querySurreal as any).mockResolvedValueOnce([{ result: [] }]);
+    vi.mocked(querySurreal).mockResolvedValueOnce([{ result: [], status: "OK", time: "1ms" }]);
 
-    const result = await (computeFruitMatchesTask as any).run(payload);
+    const result = await task.run(payload);
 
     expect(result.matches).toHaveLength(0);
   });
