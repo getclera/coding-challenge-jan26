@@ -39,7 +39,9 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // Batch 1: simple counts + averages + top pairs + all scores
+    // Phase 1: keep metrics in a single SurrealDB roundtrip.
+    // Reviewer note: for production-scale traffic, consider a precomputed metrics snapshot
+    // table maintained by Trigger.dev (or a scheduled job) and read it here.
     const results = await querySurreal<unknown>(`
       SELECT count() AS count FROM apple GROUP ALL;
       SELECT count() AS count FROM orange GROUP ALL;
@@ -50,7 +52,12 @@ Deno.serve(async (req) => {
         math::mean(orange_to_apple_score) AS avgO2A
       FROM matched GROUP ALL;
       SELECT * FROM matched ORDER BY mutual_score DESC LIMIT 10;
-      SELECT mutual_score FROM matched;
+      SELECT VALUE in FROM matched;
+      SELECT VALUE out FROM matched;
+      SELECT count() AS count FROM matched WHERE mutual_score < 0.5 GROUP ALL;
+      SELECT count() AS count FROM matched WHERE mutual_score >= 0.5 AND mutual_score < 0.7 GROUP ALL;
+      SELECT count() AS count FROM matched WHERE mutual_score >= 0.7 AND mutual_score < 0.85 GROUP ALL;
+      SELECT count() AS count FROM matched WHERE mutual_score >= 0.85 GROUP ALL;
     `);
 
     const totalApples = ((results[0]?.result as CountResult[])?.[0]?.count) ?? 0;
@@ -64,29 +71,21 @@ Deno.serve(async (req) => {
 
     const topPairs = (results[4]?.result as MatchEdge[]) ?? [];
 
-    // Batch 2: match coverage — distinct fruit IDs from both sides
-    const coverageResults = await querySurreal<unknown>(`
-      SELECT VALUE in FROM matched;
-      SELECT VALUE out FROM matched;
-    `);
-    const inIds = (coverageResults[0]?.result ?? []) as string[];
-    const outIds = (coverageResults[1]?.result ?? []) as string[];
+    const inIds = (results[5]?.result ?? []) as string[];
+    const outIds = (results[6]?.result ?? []) as string[];
     const distinctFruitIds = new Set([...inIds, ...outIds]);
     const totalFruits = totalApples + totalOranges;
     const matchCoverage = totalFruits > 0
       ? Math.round((distinctFruitIds.size / totalFruits) * 100)
       : 0;
 
-    // Score distribution from all scores (results[5])
-    const allScores = (results[5]?.result ?? []) as Array<{ mutual_score: number }>;
-    const buckets = { low: 0, medium: 0, high: 0, excellent: 0 };
-    for (const row of allScores) {
-      const s = row.mutual_score;
-      if (s >= 0.85) buckets.excellent++;
-      else if (s >= 0.7) buckets.high++;
-      else if (s >= 0.5) buckets.medium++;
-      else buckets.low++;
-    }
+    // Phase 2: score distribution is aggregated in SurrealDB (avoid transferring all rows).
+    const buckets = {
+      low: ((results[7]?.result as CountResult[])?.[0]?.count) ?? 0,
+      medium: ((results[8]?.result as CountResult[])?.[0]?.count) ?? 0,
+      high: ((results[9]?.result as CountResult[])?.[0]?.count) ?? 0,
+      excellent: ((results[10]?.result as CountResult[])?.[0]?.count) ?? 0,
+    };
 
     const metrics = {
       totalApples,

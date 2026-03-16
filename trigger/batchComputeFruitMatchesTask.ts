@@ -1,5 +1,5 @@
 import { task, logger } from "@trigger.dev/sdk/v3";
-import type { Fruit, FruitRecord } from "../lib/types.ts";
+import type { FruitRecord } from "../lib/types.ts";
 import { computeFruitMatchesTask } from "./computeFruitMatchesTask.ts";
 import { querySurreal } from "./lib/surrealdb.ts";
 
@@ -46,14 +46,14 @@ export const batchComputeFruitMatchesTask = task({
         // Pages are processed sequentially to control load; within a page
         // we can safely fan out the work.
         await Promise.all(
-          (fruits as FruitRecord[]).map((fruit) =>
+          fruits.map((fruit) =>
             computeFruitMatchesTask.trigger({
               fruitId: fruit.id,
               fruit: {
                 type: fruit.type,
                 attributes: fruit.attributes,
                 preferences: fruit.preferences,
-              } as Fruit,
+              },
               topK,
             })
           ),

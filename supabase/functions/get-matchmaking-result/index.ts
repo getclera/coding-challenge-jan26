@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     if (!TRIGGER_SECRET_KEY) {
       throw new Error("TRIGGER_SECRET_KEY is not configured");
     }
-
+    //TODO: add retry logic
     const response = await fetch(
       `${TRIGGER_API_URL}/api/v3/runs/${runId}`,
       {

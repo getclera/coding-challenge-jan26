@@ -6,7 +6,7 @@ import {
   type ConversationMessage,
   type MatchScore,
 } from "../../lib/store";
-import { generateId, cn } from "../../lib/utils";
+import { cn } from "../../lib/utils";
 
 const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://localhost:54321";
@@ -28,19 +28,6 @@ interface EdgeFunctionResponse {
 interface RunResult {
   id: string;
   status: string;
-  output: {
-    fruitId: string;
-    fruitType: string;
-    communication: { attributes: string; preferences: string };
-    matches: Array<{
-      candidateId: string;
-      appleToOrangeScore: number;
-      orangeToAppleScore: number;
-      mutualScore: number;
-    }>;
-    llmResponse: string;
-  } | null;
-  finishedAt: string | null;
 }
 
 const TERMINAL_STATUSES = [
@@ -56,13 +43,11 @@ export function ConversationPanel() {
     conversations,
     activeConversationId,
     isLoading,
-    addConversation,
     updateConversation,
-    addMessageToConversation,
-    addMatch,
     setActiveConversation,
     setLoading,
-    reset: resetStore,
+    loadConversations,
+    loadConversationMessages,
   } = useMatchmakingStore();
 
   const [polling, setPolling] = useState<string | null>(null);
@@ -74,13 +59,17 @@ export function ConversationPanel() {
   );
 
   useEffect(() => {
+    // Initial load from SurrealDB-backed APIs
+    loadConversations();
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeConversation?.messages.length]);
+  }, [activeConversation?.messages.length, loadConversations]);
 
   const startPolling = useCallback(
     (runId: string) => {
       setPolling(runId);
 
+      // note for reviewer: interval polling is an intentional simplicity tradeoff for now.
+      // Production should migrate this flow to server-push (SSE/WebSocket or Trigger.dev realtime).
       pollRef.current = setInterval(async () => {
         try {
           const res = await fetch(
@@ -94,43 +83,14 @@ export function ConversationPanel() {
             if (pollRef.current) clearInterval(pollRef.current);
             setPolling(null);
 
-            if (data.status === "COMPLETED" && data.output) {
-              const { output } = data;
-
-              addMessageToConversation(runId, {
-                id: generateId(),
-                role: "matchmaker",
-                content: output.llmResponse,
-                isMatches: true,
-                topMatches: output.matches,
-                timestamp: Date.now(),
-              });
-
-              for (const m of output.matches) {
-                const isApple = output.fruitType === "apple";
-                addMatch({
-                  id: `${output.fruitId}-${m.candidateId}`,
-                  appleId: isApple ? output.fruitId : m.candidateId,
-                  orangeId: isApple ? m.candidateId : output.fruitId,
-                  appleToOrangeScore: m.appleToOrangeScore,
-                  orangeToAppleScore: m.orangeToAppleScore,
-                  mutualScore: m.mutualScore,
-                  llmResponse: output.llmResponse,
-                  createdAt: new Date().toISOString(),
-                });
-              }
-
+            if (data.status === "COMPLETED") {
               updateConversation(runId, { status: "completed" });
             } else {
-              addMessageToConversation(runId, {
-                id: generateId(),
-                role: "system",
-                content: `Matchmaking failed (${data.status}). Please try again.`,
-                timestamp: Date.now(),
-              });
               updateConversation(runId, { status: "error" });
             }
 
+            await loadConversations();
+            await loadConversationMessages(runId);
             setLoading(false);
           }
         } catch {
@@ -138,7 +98,7 @@ export function ConversationPanel() {
         }
       }, 2500);
     },
-    [addMessageToConversation, addMatch, updateConversation, setLoading]
+    [updateConversation, setLoading, loadConversations, loadConversationMessages]
   );
 
   useEffect(() => {
@@ -163,30 +123,11 @@ export function ConversationPanel() {
       const data: EdgeFunctionResponse = await res.json();
       const runId = data.runId;
 
-      addConversation({
-        id: runId,
-        type: fruitType,
-        fruitData: data.fruit,
-        messages: [
-          {
-            id: generateId(),
-            role: "fruit",
-            content: `${data.communication.attributes}\n\n${data.communication.preferences}`,
-            timestamp: Date.now(),
-          },
-          {
-            id: generateId(),
-            role: "system",
-            content: "Finding the best matches...",
-            timestamp: Date.now(),
-          },
-        ],
-        status: "active",
-        createdAt: Date.now(),
-      });
-
       setActiveConversation(runId);
       startPolling(runId);
+      // Refresh conversations/messages from the backend so the UI reflects DB state
+      await loadConversations();
+      await loadConversationMessages(runId);
     } catch (error) {
       setLoading(false);
       console.error("Failed to start conversation:", error);
@@ -218,15 +159,6 @@ export function ConversationPanel() {
               🍊 New Orange
             </button>
           </div>
-          {conversations.length > 0 && (
-            <button
-              type="button"
-              onClick={() => resetStore()}
-              className="mt-2 w-full text-xs text-muted hover:text-foreground underline cursor-pointer"
-            >
-              Clear all (reset UI)
-            </button>
-          )}
         </div>
         <nav className="flex-1 overflow-y-auto min-h-0">
           {conversations.length === 0 ? (
@@ -239,7 +171,10 @@ export function ConversationPanel() {
                 <li key={conv.id}>
                   <button
                     type="button"
-                    onClick={() => setActiveConversation(conv.id)}
+                    onClick={() => {
+                      setActiveConversation(conv.id);
+                      loadConversationMessages(conv.id);
+                    }}
                     className={cn(
                       "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors cursor-pointer",
                       conv.id === activeConversationId

@@ -28,7 +28,6 @@ interface MatchmakingPayload {
 // ============================================================================
 // LLM Communication
 // ============================================================================
-
 async function generateMatchCommentary(
   fruit: Fruit,
   communication: { attributes: string; preferences: string },
@@ -79,8 +78,9 @@ Please announce the match results to this ${fruit.type}, explaining why these ma
 export const matchmakingPipelineTask = task({
   id: "matchmaking",
   maxDuration: 60,
-  run: async (payload: MatchmakingPayload) => {
+  run: async (payload: MatchmakingPayload, { ctx }) => {
     const { fruit, communication } = payload;
+    const conversationId = ctx.run.id;
     const oppositeType = fruit.type === "apple" ? "orange" : "apple";
 
     // Step 1: Store incoming fruit in SurrealDB
@@ -122,7 +122,7 @@ export const matchmakingPipelineTask = task({
       : [];
     logger.info(`Found ${matches.length} matches`);
 
-    // Step 4: Store match edges via RELATE
+      // Step 4: Store match edges via RELATE
     for (const match of matches) {
       const [fromId, toId] = fruit.type === "apple"
         ? [fruitId, match.candidateId]
@@ -136,7 +136,7 @@ export const matchmakingPipelineTask = task({
           mutual_score = ${match.mutualScore};`,
       );
     }
-    logger.info(`Stored ${matches.length} match edges`);
+      logger.info(`Stored ${matches.length} match edges`);
 
     let llmResponse: string;
 
@@ -163,9 +163,51 @@ export const matchmakingPipelineTask = task({
       await querySurreal(
         `UPDATE matched SET llm_response = '${escapedResponse}' WHERE in = ${fromId} AND out = ${toId};`,
       );
+
+      // Step 7: Persist matchmaker message and mark conversation completed in SurrealDB
+      const topMatchesPayload = matches.map((m) => ({
+        candidateId: m.candidateId,
+        appleToOrangeScore: m.appleToOrangeScore,
+        orangeToAppleScore: m.orangeToAppleScore,
+        mutualScore: m.mutualScore,
+      }));
+
+      await querySurreal(
+        `UPDATE type::thing("conversation", $convId) SET status = "completed", fruit_id = $fruitId;
+         CREATE conversation_message CONTENT {
+           id: string::concat($convId, ":matchmaker"),
+           conversation_id: $convId,
+           role: "matchmaker",
+           content: $llmResponse,
+           is_matches: true,
+           top_matches: $topMatches
+         };`,
+        {
+          convId: conversationId,
+          fruitId,
+          llmResponse,
+          topMatches: topMatchesPayload,
+        },
+      );
     } else {
       logger.info("No matches found, skipping LLM and providing friendly fallback...");
       llmResponse = "We searched high and low in the orchard, but it seems your perfect match hasn't arrived just yet! Don't worry, new fruits are joining our basket every day. Check back soon!";
+
+      await querySurreal(
+        `UPDATE type::thing("conversation", $convId) SET status = "completed", fruit_id = $fruitId;
+         CREATE conversation_message CONTENT {
+           id: string::concat($convId, ":matchmaker"),
+           conversation_id: $convId,
+           role: "matchmaker",
+           content: $llmResponse,
+           is_matches: false
+         };`,
+        {
+          convId: conversationId,
+          fruitId,
+          llmResponse,
+        },
+      );
     }
 
     return {

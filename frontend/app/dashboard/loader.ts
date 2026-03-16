@@ -48,7 +48,7 @@ const EMPTY_METRICS: DashboardMetrics = {
 export async function getDashboardData(): Promise<DashboardMetrics> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/get-metrics`, {
-      next: { revalidate: 10 },
+      cache: "no-store",
     });
 
     if (!res.ok) {

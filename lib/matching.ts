@@ -42,18 +42,16 @@ const SHINE_ORDER: ShineFactor[] = ["dull", "neutral", "shiny", "extraShiny"];
 /** Default number of top matches to return when a caller does not provide topK. */
 export const DEFAULT_TOP_K = 5;
 
-// In development, assert that the weights sum roughly to 1.0 so we
-// don’t accidentally skew scoring when tweaking numbers.
-if (process.env.NODE_ENV === "development") {
-  const totalWeight = Object.values(WEIGHTS).reduce((sum, w) => sum + w, 0);
-  const tolerance = 1e-6;
-  if (Math.abs(totalWeight - 1.0) > tolerance) {
-    console.warn(
-      `[matching] WEIGHTS should sum to 1.0, but got ${totalWeight}. ` +
-        "This will change how scores are interpreted.",
-    );
-  }
+// assert that the weights sum roughly to 1.0 so we don’t skew scoring when tweaking numbers.
+const totalWeight = Object.values(WEIGHTS).reduce((sum, w) => sum + w, 0);
+const tolerance = 1e-6;
+if (Math.abs(totalWeight - 1.0) > tolerance) {
+  console.warn(
+    `[matching] WEIGHTS should sum to 1.0, but got ${totalWeight}. ` +
+      "This will change how scores are interpreted.",
+  );
 }
+
 
 // ============================================================================
 // Scoring Functions

@@ -2,6 +2,7 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { generateApple, communicateAttributes, communicatePreferences } from "../_shared/generateFruit.ts";
 import { triggerTask } from "../_shared/triggerClient.ts";
+import { querySurreal } from "../_shared/surrealdb.ts";
 
 /**
  * Get Incoming Apple Edge Function
@@ -42,7 +43,42 @@ Deno.serve(async (req) => {
       communication,
     });
 
-    // Step 4: Return immediately with fruit data + run ID
+    // Step 4: Create a conversation + initial messages in SurrealDB keyed by runId
+    const conversationId = runHandle.id;
+    const conversationSql = `
+      CREATE conversation CONTENT {
+        id: $conversationId,
+        fruit_type: "apple",
+        status: "active",
+        fruit_data: $fruit,
+        communication: $communication
+      };
+
+      CREATE conversation_message CONTENT {
+        id: string::concat($conversationId, ":fruit"),
+        conversation_id: $conversationId,
+        role: "fruit",
+        content: $fruitMessage,
+        is_matches: false
+      };
+
+      CREATE conversation_message CONTENT {
+        id: string::concat($conversationId, ":system"),
+        conversation_id: $conversationId,
+        role: "system",
+        content: "Finding the best matches...",
+        is_matches: false
+      };
+    `;
+
+    await querySurreal(conversationSql, {
+      conversationId,
+      fruit: apple,
+      communication,
+      fruitMessage: `${communication.attributes}\n\n${communication.preferences}`,
+    });
+
+    // Step 5: Return immediately with fruit data + run ID
     return new Response(
       JSON.stringify({
         status: "started",
