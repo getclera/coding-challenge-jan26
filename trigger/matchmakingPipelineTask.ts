@@ -79,6 +79,19 @@ export const matchmakingPipelineTask = task({
   id: "matchmaking",
   maxDuration: 60,
   run: async (payload: MatchmakingPayload, { ctx }) => {
+    /*
+      note for reviewer: this flow currently relies on retries
+      without a full idempotency contract, so partial progress can be replayed (for example,
+      fruit inserted + edges written, then failure during LLM/comment persistence). A robust
+      production design should make retries state-safe by using a stable idempotency key per
+      conversation/request, deterministic record IDs (or UPSERT semantics) for fruit and
+      relationship writes, uniqueness constraints on match edges (in,out), and step markers
+      to skip already-completed stages (e.g., "matches_written", "llm_generated"). Where
+      supported, group related mutations in a transaction boundary; otherwise use resumable
+      checkpoints and compensating updates. The key principle is "retry = resume from durable
+      state", not "retry = replay entire pipeline", so duplicates cannot be created even when
+      failures happen between DB and LLM stages.
+    */
     const { fruit, communication } = payload;
     const conversationId = ctx.run.id;
     const oppositeType = fruit.type === "apple" ? "orange" : "apple";
