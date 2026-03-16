@@ -100,7 +100,7 @@ function MetricCard({ label, value, sub, accent }: MetricCardProps) {
       className={`metric-card border-l-4 ${accentColor[accent]}`}
     >
       <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-2 text-3xl font-bold tracking-tight">{value}</p>
+      <p className="mt-2 font-mono text-3xl font-bold tabular-nums tracking-tight overflow-visible">{value}</p>
       <p className="mt-1 text-xs text-muted">{sub}</p>
     </div>
   );
