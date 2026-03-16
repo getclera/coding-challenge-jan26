@@ -62,6 +62,7 @@ export function ConversationPanel() {
     addMatch,
     setActiveConversation,
     setLoading,
+    reset: resetStore,
   } = useMatchmakingStore();
 
   const [polling, setPolling] = useState<string | null>(null);
@@ -217,6 +218,15 @@ export function ConversationPanel() {
               🍊 New Orange
             </button>
           </div>
+          {conversations.length > 0 && (
+            <button
+              type="button"
+              onClick={() => resetStore()}
+              className="mt-2 w-full text-xs text-muted hover:text-foreground underline cursor-pointer"
+            >
+              Clear all (reset UI)
+            </button>
+          )}
         </div>
         <nav className="flex-1 overflow-y-auto min-h-0">
           {conversations.length === 0 ? (

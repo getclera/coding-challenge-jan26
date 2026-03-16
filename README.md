@@ -20,6 +20,7 @@ We're going to be creating a small fullstack application that will encompass eve
 Let me lay out the tech stack real quick before I get into more specifics.
 
 ### Frontend
+
 - React
 - Next.js
 - Tailwind CSS
@@ -27,11 +28,13 @@ Let me lay out the tech stack real quick before I get into more specifics.
 - Effect
 
 ### Backend
+
 - Trigger.dev
 - Supabase Edge Functions
 - SurrealDB
 
 ### Agentic Components
+
 - AI SDK
 
 ## Implementation Details
@@ -46,34 +49,39 @@ Now that we have our data and access to it, we need to implement the core of our
 
 #### Task Flow
 
-1. **Generate a new fruit instance** ✅ *Implemented*
+1. **Generate a new fruit instance** ✅ _Implemented_
    - Uses `generateApple()` or `generateOrange()` from `_shared/generateFruit.ts`
    - Attributes are randomly generated using a normal distribution
    - Preferences are generated with relaxed constraints (not too strict)
 
-2. **Capture the fruit's communication** ✅ *Implemented*
+2. **Capture the fruit's communication** ✅ _Implemented_
    - `communicateAttributes(fruit)` - Returns a human-readable description of the fruit's physical characteristics
    - `communicatePreferences(fruit)` - Returns a human-readable description of what the fruit is looking for in a match
    - Both functions have extensive variability with multiple templates and phrasings
 
-3. **Store the new fruit in SurrealDB** 🔲 *TODO*
+3. **Store the new fruit in SurrealDB** ✅ _Implemented_
    - Connect to SurrealDB instance
    - Insert the fruit record with attributes and preferences
 
-4. **Match the fruit to potential partners** 🔲 *TODO*
+4. **Match the fruit to potential partners** ✅ _Implemented_
    - Query existing fruits of the opposite type from SurrealDB
    - Calculate compatibility scores based on preference matching
    - Return ranked matches
 
-5. **Communicate matching results via LLM** 🔲 *TODO*
+5. **Communicate matching results via LLM** ✅ _Implemented_
    - Generate natural language response about the matches
    - Include match explanations and compatibility scores if time allows
 
 #### Running the Backend Locally
 
+**Note:** Before running the Trigger.dev background worker, ensure you have set up your `TRIGGER_SECRET_KEY` in your `.env` file based on your Trigger.dev project settings. You need also OpenAI API key for the LLM part.
+
 ```bash
 # Start Supabase local environment (from project root)
 npx supabase start
+
+# Start the SurrealDB Database via Docker (from project root)
+docker compose up -d
 
 # Serve edge functions (in a separate terminal)
 npx supabase functions serve --no-verify-jwt

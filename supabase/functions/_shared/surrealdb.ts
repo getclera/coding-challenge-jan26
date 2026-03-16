@@ -19,18 +19,7 @@ const SURREAL_DB = Deno.env.get("SURREAL_DB") ?? "main";
 // Types
 // ============================================================================
 
-export interface SurrealResponse<T = unknown> {
-  result: T;
-  status: string;
-  time: string;
-}
-
-export interface SurrealError {
-  code: number;
-  details: string;
-  description: string;
-  information: string;
-}
+import type { SurrealResponse, SurrealError } from "../../../lib/types.ts";
 
 // ============================================================================
 // Client
@@ -63,16 +52,11 @@ export async function querySurreal<T = unknown>(
   };
 
   // Use /sql endpoint for plain SurrealQL, or /key endpoint for vars
-  let url = `${SURREAL_URL}/sql`;
+  const url = `${SURREAL_URL}/sql`;
   let body: string;
 
   if (vars && Object.keys(vars).length > 0) {
     headers["Content-Type"] = "application/json";
-    body = JSON.stringify({ query: sql, variables: vars });
-    url = `${SURREAL_URL}/sql`;
-    // SurrealDB v2 accepts variables as JSON body with query
-    // Fall back to string interpolation if needed
-    body = sql;
     // Bind variables by prepending LET statements
     const letStatements = Object.entries(vars)
       .map(([key, value]) => `LET $${key} = ${JSON.stringify(value)};`)
@@ -118,53 +102,3 @@ export async function querySurrealOne<T = unknown>(
   return results[0].result;
 }
 
-// ============================================================================
-// Schema Initialization
-// ============================================================================
-
-/**
- * Defines the SurrealDB schema for the matchmaking system.
- * Idempotent — drops and recreates tables each time.
- */
-export async function initSchema(): Promise<void> {
-  // Drop existing tables first (safe — data is cleared separately)
-  await querySurreal(`
-    REMOVE TABLE IF EXISTS apple;
-    REMOVE TABLE IF EXISTS orange;
-    REMOVE TABLE IF EXISTS matched;
-  `);
-
-  // Define apple table
-  await querySurreal(`
-    DEFINE TABLE apple SCHEMAFULL;
-    DEFINE FIELD type ON apple TYPE string;
-    DEFINE FIELD attributes ON apple FLEXIBLE TYPE object;
-    DEFINE FIELD preferences ON apple FLEXIBLE TYPE object;
-    DEFINE FIELD communication ON apple FLEXIBLE TYPE option<object>;
-    DEFINE FIELD created_at ON apple TYPE datetime DEFAULT time::now();
-  `);
-
-  // Define orange table (mirrors apple)
-  await querySurreal(`
-    DEFINE TABLE orange SCHEMAFULL;
-    DEFINE FIELD type ON orange TYPE string;
-    DEFINE FIELD attributes ON orange FLEXIBLE TYPE object;
-    DEFINE FIELD preferences ON orange FLEXIBLE TYPE object;
-    DEFINE FIELD communication ON orange FLEXIBLE TYPE option<object>;
-    DEFINE FIELD created_at ON orange TYPE datetime DEFAULT time::now();
-  `);
-
-  // Define matched table (graph edge — must be TYPE RELATION for RELATE)
-  await querySurreal(`
-    DEFINE TABLE matched TYPE RELATION SCHEMAFULL;
-    DEFINE FIELD in ON matched TYPE record;
-    DEFINE FIELD out ON matched TYPE record;
-    DEFINE FIELD apple_to_orange_score ON matched TYPE float;
-    DEFINE FIELD orange_to_apple_score ON matched TYPE float;
-    DEFINE FIELD mutual_score ON matched TYPE float;
-    DEFINE FIELD llm_response ON matched TYPE option<string>;
-    DEFINE FIELD created_at ON matched TYPE datetime DEFAULT time::now();
-  `);
-
-  console.log("✅ SurrealDB schema initialized");
-}

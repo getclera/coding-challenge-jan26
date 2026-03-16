@@ -4,14 +4,26 @@
   "private": true,
   "description": "Matchmaking system - apples and oranges",
   "scripts": {
+    "dev:trigger": "trigger.dev dev",
+    "dev:frontend": "cd frontend && pnpm dev",
+    "db:setup": "deno run --allow-net --allow-read --allow-env scripts/init-db.ts",
+    "db:seed": "deno run --allow-net --allow-read --allow-env scripts/seed.ts --match",
+    "db:match": "deno run --allow-net --allow-read --allow-env scripts/batch-match.ts",
     "supabase": "supabase",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
-    "supabase:functions:serve": "supabase functions serve"
+    "supabase:functions:serve": "supabase functions serve --no-verify-jwt --env-file supabase/.env.local",
+    "lint": "eslint \"**/*.{ts,tsx}\""
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@trigger.dev/build": "4.4.3",
-    "supabase": "^2.78.1"
+    "@typescript-eslint/eslint-plugin": "^8.8.1",
+    "@typescript-eslint/parser": "^8.8.1",
+    "eslint": "^9.10.0",
+    "supabase": "^2.78.1",
+    "trigger.dev": "^4.4.3",
+    "typescript-eslint": "^8.57.0"
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.41",
