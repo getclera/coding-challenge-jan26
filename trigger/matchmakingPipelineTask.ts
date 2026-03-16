@@ -159,28 +159,17 @@ export const matchmakingPipelineTask = task({
       : [];
     logger.info(`Found ${matches.length} matches`);
 
-      // Step 4: Store match edges via RELATE
+      // Step 4: Store match edges
     for (const match of matches) {
       const [fromId, toId] = fruit.type === "apple"
         ? [fruitId, match.candidateId]
         : [match.candidateId, fruitId];
-      const fromRecord = parseRecordId(fromId);
-      const toRecord = parseRecordId(toId);
 
       await querySurreal(
-        `RELATE type::thing($fromTable, $fromKey)->matched->type::thing($toTable, $toKey) SET
-          apple_to_orange_score = $appleToOrangeScore,
-          orange_to_apple_score = $orangeToAppleScore,
-          mutual_score = $mutualScore;`,
-        {
-          fromTable: fromRecord.table,
-          fromKey: fromRecord.key,
-          toTable: toRecord.table,
-          toKey: toRecord.key,
-          appleToOrangeScore: match.appleToOrangeScore,
-          orangeToAppleScore: match.orangeToAppleScore,
-          mutualScore: match.mutualScore,
-        },
+        `RELATE ${fromId}->matched->${toId} SET
+          apple_to_orange_score = ${match.appleToOrangeScore},
+          orange_to_apple_score = ${match.orangeToAppleScore},
+          mutual_score = ${match.mutualScore};`,
       );
     }
       logger.info(`Stored ${matches.length} match edges`);

@@ -30,6 +30,7 @@ Deno.serve(async (req) => {
     const url = new URL(req.url);
     const limit = Number(url.searchParams.get("limit") ?? "50");
     const status = url.searchParams.get("status");
+    const hasStatus = Boolean(status);
 
     const safeLimit = Number.isFinite(limit) && limit > 0 && limit <= 200
       ? limit
@@ -38,16 +39,18 @@ Deno.serve(async (req) => {
     const sql = `
       SELECT id, fruit_type, fruit_id, status, created_at
       FROM conversation
-      WHERE ($status IS NONE OR status = $status)
+      WHERE ($hasStatus = false OR status = $status)
       ORDER BY created_at DESC
       LIMIT $limit;
     `;
 
     const results = await querySurreal<ConversationRow[]>(sql, {
       status,
+      hasStatus,
       limit: safeLimit,
     });
-    const rows = (results[0]?.result ?? []) as ConversationRow[];
+    const lastResult = results[results.length - 1];
+    const rows = (lastResult?.result ?? []) as ConversationRow[];
 
     return new Response(JSON.stringify(rows), {
       status: 200,

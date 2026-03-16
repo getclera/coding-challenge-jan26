@@ -53,6 +53,9 @@ Deno.test("get-conversations: returns rows for GET with limit/status filters", a
 
     return new Response(
       JSON.stringify([
+        { status: "OK", result: null },
+        { status: "OK", result: null },
+        { status: "OK", result: null },
         {
           status: "OK",
           result: [
@@ -79,9 +82,10 @@ Deno.test("get-conversations: returns rows for GET with limit/status filters", a
     assertEquals(response.status, 200);
     assertEquals(capturedAuthHeader.startsWith("Basic "), true);
     assertEquals(capturedBody.includes("FROM conversation"), true);
-    assertEquals(capturedBody.includes("WHERE ($status IS NONE OR status = $status)"), true);
+    assertEquals(capturedBody.includes("WHERE ($hasStatus = false OR status = $status)"), true);
     assertEquals(capturedBody.includes("LIMIT $limit"), true);
     assertEquals(capturedBody.includes('LET $status = "completed";'), true);
+    assertEquals(capturedBody.includes("LET $hasStatus = true;"), true);
     assertEquals(capturedBody.includes("LET $limit = 25;"), true);
 
     const rows = await response.json();
@@ -101,7 +105,12 @@ Deno.test("get-conversations: falls back to safe default limit", async () => {
   globalThis.fetch = (async (_input: URL | RequestInfo, init?: RequestInit) => {
     capturedBody = String(init?.body ?? "");
     return new Response(
-      JSON.stringify([{ status: "OK", result: [] }]),
+      JSON.stringify([
+        { status: "OK", result: null },
+        { status: "OK", result: null },
+        { status: "OK", result: null },
+        { status: "OK", result: [] },
+      ]),
       { status: 200, headers: { "Content-Type": "application/json" } },
     );
   }) as typeof fetch;
@@ -114,6 +123,7 @@ Deno.test("get-conversations: falls back to safe default limit", async () => {
     );
 
     assertEquals(response.status, 200);
+    assertEquals(capturedBody.includes("LET $hasStatus = false;"), true);
     assertEquals(capturedBody.includes("LET $limit = 50;"), true);
   } finally {
     globalThis.fetch = originalFetch;

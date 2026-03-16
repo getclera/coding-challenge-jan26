@@ -13,6 +13,14 @@ import type {
   Fruit,
 } from "../../../lib/types.ts";
 
+export type {
+  FruitType,
+  ShineFactor,
+  FruitAttributes,
+  FruitPreferences,
+  Fruit,
+};
+
 // ============================================================================
 // Constants
 // ============================================================================
