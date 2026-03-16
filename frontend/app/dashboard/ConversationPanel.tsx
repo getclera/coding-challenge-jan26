@@ -35,6 +35,7 @@ export function ConversationPanel() {
     setError,
     loadConversations,
     loadConversationMessages,
+    loadMetrics,
   } = useMatchmakingStore();
 
   const pollersRef = useRef<
@@ -90,6 +91,7 @@ export function ConversationPanel() {
 
             loadConversations();
             loadConversationMessages(runId);
+            loadMetrics();
             setLoading(false);
           })
           .catch((err) => {
@@ -108,7 +110,7 @@ export function ConversationPanel() {
       const intervalId = setInterval(pollOnce, 2500);
       pollersRef.current.set(runId, { intervalId, controller });
     },
-    [updateConversation, setLoading, setError, loadConversations, loadConversationMessages]
+    [updateConversation, setLoading, setError, loadConversations, loadConversationMessages, loadMetrics]
   );
 
   useEffect(() => {

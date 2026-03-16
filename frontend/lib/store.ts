@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { runEffect, errorToUiMessage } from "./utils";
-import { getConversations, getConversationThread } from "./api";
+import { getConversations, getConversationThread, getMetrics } from "./api";
+import type { DashboardMetrics } from "./api";
 
 export interface FruitData {
   type: "apple" | "orange";
@@ -48,6 +49,7 @@ export interface ConversationMessage {
 interface MatchmakingState {
   matches: Match[];
   conversations: Conversation[];
+  metrics: DashboardMetrics | null;
 
   activeConversationId: string | null;
   isLoading: boolean;
@@ -67,14 +69,17 @@ interface MatchmakingState {
   ) => void;
   setLoading: (isLoading: boolean) => void;
   setError: (error: string | null) => void;
+  setMetrics: (metrics: DashboardMetrics | null) => void;
   reset: () => void;
   loadConversations: () => Promise<void>;
   loadConversationMessages: (conversationId: string) => Promise<void>;
+  loadMetrics: () => Promise<void>;
 }
 
 const initialState = {
   matches: [] as Match[],
   conversations: [] as Conversation[],
+  metrics: null as DashboardMetrics | null,
   activeConversationId: null as string | null,
   isLoading: false,
   error: null as string | null,
@@ -119,7 +124,15 @@ export const useMatchmakingStore = create<MatchmakingState>()(
 
         setError: (error) => set({ error }),
 
+        setMetrics: (metrics) => set({ metrics }),
+
         reset: () => set(initialState),
+
+        loadMetrics: async () => {
+          runEffect(getMetrics())
+            .then((metrics) => set({ metrics }))
+            .catch(() => { /* keep previous metrics on error */ });
+        },
 
         loadConversations: async () => {
           set({ isLoading: true, error: null });
