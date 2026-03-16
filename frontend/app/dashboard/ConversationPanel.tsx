@@ -193,83 +193,132 @@ export function ConversationPanel() {
   };
 
   return (
-    <div className="flex flex-col">
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <div className="flex-1 flex gap-2 overflow-x-auto min-w-0">
-          {conversations.map((conv) => (
+    <div className="flex gap-0 rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden bg-zinc-50 dark:bg-zinc-900/50 min-h-[480px] max-h-[640px]">
+      {/* Left: scrollable conversation list (inbox) */}
+      <aside className="w-64 flex-shrink-0 flex flex-col border-r border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
+        <div className="p-3 border-b border-zinc-200 dark:border-zinc-700">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
+            Conversations
+          </h3>
+          <div className="flex gap-2">
             <button
-              key={conv.id}
-              onClick={() => setActiveConversation(conv.id)}
-              className={cn(
-                "flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer",
-                conv.id === activeConversationId
-                  ? conv.type === "apple"
-                    ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 ring-2 ring-red-400"
-                    : "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300 ring-2 ring-orange-400"
-                  : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700"
-              )}
+              onClick={() => handleNewConversation("apple")}
+              disabled={isLoading}
+              className="flex-1 btn-primary flex items-center justify-center gap-1.5 text-xs py-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {conv.type === "apple" ? "🍎" : "🍊"}{" "}
-              {conv.status === "active"
-                ? "..."
-                : conv.status === "completed"
-                  ? "✓"
-                  : "✗"}
+              🍎 New Apple
             </button>
-          ))}
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => handleNewConversation("apple")}
-            disabled={isLoading}
-            className="btn-primary flex items-center gap-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            🍎 New Apple
-          </button>
-          <button
-            onClick={() => handleNewConversation("orange")}
-            disabled={isLoading}
-            className="btn-primary flex items-center gap-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ background: "var(--color-orange)" }}
-          >
-            🍊 New Orange
-          </button>
-        </div>
-      </div>
-
-      <div className="card min-h-[420px] max-h-[600px] overflow-y-auto p-4">
-        {activeConversation ? (
-          <div className="space-y-4">
-            {activeConversation.messages.map((msg) => (
-              <ChatBubble
-                key={msg.id}
-                message={msg}
-                fruitType={activeConversation.type}
-              />
-            ))}
-            {activeConversation.status === "active" && polling && (
-              <div className="flex items-center gap-2 text-sm text-muted animate-pulse-subtle pl-11">
-                <span className="inline-block h-2 w-2 rounded-full bg-pear" />
-                Searching for matches...
-              </div>
-            )}
-            <div ref={messagesEndRef} />
+            <button
+              onClick={() => handleNewConversation("orange")}
+              disabled={isLoading}
+              className="flex-1 btn-primary flex items-center justify-center gap-1.5 text-xs py-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              style={{ background: "var(--color-orange)" }}
+            >
+              🍊 New Orange
+            </button>
           </div>
-        ) : (
-          <div className="flex h-full min-h-[380px] items-center justify-center text-muted">
-            <div className="text-center">
-              <p className="text-4xl mb-3">🍐</p>
-              <p className="text-lg font-medium">Start a Conversation</p>
-              <p className="mt-1 text-sm max-w-sm">
-                Click &ldquo;New Apple&rdquo; or &ldquo;New Orange&rdquo; to
-                generate a fruit and find its perfect match.
-              </p>
+        </div>
+        <nav className="flex-1 overflow-y-auto min-h-0">
+          {conversations.length === 0 ? (
+            <div className="p-4 text-center text-sm text-muted">
+              No conversations yet
             </div>
-          </div>
-        )}
+          ) : (
+            <ul className="p-2 space-y-0.5">
+              {conversations.map((conv) => (
+                <li key={conv.id}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveConversation(conv.id)}
+                    className={cn(
+                      "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors cursor-pointer",
+                      conv.id === activeConversationId
+                        ? "bg-zinc-100 dark:bg-zinc-800 ring-1 ring-zinc-300 dark:ring-zinc-600"
+                        : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
+                    )}
+                  >
+                    <span className="text-xl flex-shrink-0" aria-hidden>
+                      {conv.type === "apple" ? "🍎" : "🍊"}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate">
+                        {conv.type === "apple" ? "Apple" : "Orange"} match
+                      </p>
+                      <p className="text-xs text-muted truncate">
+                        {conv.status === "active"
+                          ? "Finding matches..."
+                          : conv.status === "completed"
+                            ? "Completed"
+                            : "Failed"}
+                        {" · "}
+                        {formatConversationTime(conv.createdAt)}
+                      </p>
+                    </div>
+                    <span className="flex-shrink-0 text-sm" aria-hidden>
+                      {conv.status === "active" ? (
+                        <span className="inline-block h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                      ) : conv.status === "completed" ? (
+                        <span className="text-emerald-500" title="Completed">✓</span>
+                      ) : (
+                        <span className="text-red-500" title="Failed">✗</span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </nav>
+      </aside>
+
+      {/* Right: active conversation thread */}
+      <div className="flex-1 min-w-0 flex flex-col bg-zinc-50/50 dark:bg-zinc-900/30">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4">
+          {activeConversation ? (
+            <div className="space-y-4">
+              {activeConversation.messages.map((msg) => (
+                <ChatBubble
+                  key={msg.id}
+                  message={msg}
+                  fruitType={activeConversation.type}
+                />
+              ))}
+              {activeConversation.status === "active" && polling && (
+                <div className="flex items-center gap-2 text-sm text-muted animate-pulse-subtle pl-11">
+                  <span className="inline-block h-2 w-2 rounded-full bg-pear" />
+                  Searching for matches...
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+          ) : (
+            <div className="flex h-full min-h-[380px] items-center justify-center text-muted">
+              <div className="text-center">
+                <p className="text-4xl mb-3">🍐</p>
+                <p className="text-lg font-medium">Start a Conversation</p>
+                <p className="mt-1 text-sm max-w-sm">
+                  Click &ldquo;New Apple&rdquo; or &ldquo;New Orange&rdquo; in the
+                  sidebar to generate a fruit and find its perfect match.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
+}
+
+function formatConversationTime(createdAt: number): string {
+  const diff = Date.now() - createdAt;
+  const mins = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days = Math.floor(diff / 86400000);
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days < 7) return `${days}d ago`;
+  return new Date(createdAt).toLocaleDateString();
 }
 
 function ChatBubble({
