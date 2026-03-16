@@ -84,11 +84,26 @@ npx supabase start
 docker compose up -d
 
 # Serve edge functions (in a separate terminal)
-npx supabase functions serve --no-verify-jwt
+npx supabase functions serve --no-verify-jwt --env-file supabase/.env.local
 
 # Test the functions
 curl http://127.0.0.1:54321/functions/v1/get-incoming-apple -H "Content-Type: application/json" -d '{}'
 curl http://127.0.0.1:54321/functions/v1/get-incoming-orange -H "Content-Type: application/json" -d '{}'
+```
+
+```bash
+# Start Trigger.dev background worker (in a separate terminal, you need to Secret KEY from trigger.dev and do the initial setup)
+pnpm exec trigger dev
+```
+
+```bash
+# initialize database
+pnpm db:setup
+```
+
+```bash
+# insert data into surrealdb (this will insert 20 apples and 20 oranges and trigger the trigger.dev background worker to calculate matches)
+pnpm db:seed
 ```
 
 #### Running the Frontend Locally
