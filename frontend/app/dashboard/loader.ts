@@ -1,44 +1,64 @@
-import type { MatchMetrics } from "./page";
+const SUPABASE_URL =
+  process.env.SUPABASE_URL ??
+  process.env.NEXT_PUBLIC_SUPABASE_URL ??
+  "http://localhost:54321";
 
-// =============================================================================
-// ⚠️  DISCLAIMER
-// =============================================================================
-// This loader is EXAMPLE SCAFFOLDING. You should:
-// - Define your own data types based on your solution
-// - Implement actual database queries to SurrealDB
-// - Add whatever data fetching logic your dashboard needs
-//
-// The structure here is just one possible approach - feel free to do
-// something completely different!
-// =============================================================================
-
-export interface DashboardData {
-  metrics: MatchMetrics;
-  // Add whatever your dashboard needs!
+export interface ScoreDistribution {
+  low: number;
+  medium: number;
+  high: number;
+  excellent: number;
 }
 
-/**
- * Server-side data loader for the dashboard page.
- *
- * ⚠️ This is placeholder code! Replace with your actual implementation.
- *
- * This function runs on the server and can:
- * - Query SurrealDB directly
- * - Call edge functions
- * - Access server-only resources
- */
-export async function getDashboardData(): Promise<DashboardData> {
-  // Simulate network delay for loading state demo
-  await new Promise((resolve) => setTimeout(resolve, 500));
+export interface TopPair {
+  id: string;
+  appleId: string;
+  orangeId: string;
+  appleToOrangeScore: number;
+  orangeToAppleScore: number;
+  mutualScore: number;
+  llmResponse?: string;
+  createdAt: string;
+}
 
-  // TODO: Replace with actual SurrealDB or supabase queries
+export interface DashboardMetrics {
+  totalApples: number;
+  totalOranges: number;
+  totalMatches: number;
+  avgMutualScore: number;
+  avgAppleToOrange: number;
+  avgOrangeToApple: number;
+  matchCoverage: number;
+  scoreDistribution: ScoreDistribution;
+  topPairs: TopPair[];
+}
 
-  const metrics: MatchMetrics = {
-    totalApples: 0,
-    totalOranges: 0,
-    totalMatches: 0,
-    successRate: 0,
-  };
+const EMPTY_METRICS: DashboardMetrics = {
+  totalApples: 0,
+  totalOranges: 0,
+  totalMatches: 0,
+  avgMutualScore: 0,
+  avgAppleToOrange: 0,
+  avgOrangeToApple: 0,
+  matchCoverage: 0,
+  scoreDistribution: { low: 0, medium: 0, high: 0, excellent: 0 },
+  topPairs: [],
+};
 
-  return { metrics };
+export async function getDashboardData(): Promise<DashboardMetrics> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/get-metrics`, {
+      next: { revalidate: 10 },
+    });
+
+    if (!res.ok) {
+      console.error(`get-metrics failed: ${res.status}`);
+      return EMPTY_METRICS;
+    }
+
+    return (await res.json()) as DashboardMetrics;
+  } catch (error) {
+    console.error("Failed to fetch dashboard metrics:", error);
+    return EMPTY_METRICS;
+  }
 }

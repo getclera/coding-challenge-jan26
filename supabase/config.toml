@@ -359,8 +359,8 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
-# [edge_runtime.secrets]
-# secret_key = "env(SECRET_VALUE)"
+[edge_runtime.secrets]
+SURREAL_URL = "http://host.docker.internal:8000"
 
 [analytics]
 enabled = false
@@ -399,6 +399,15 @@ import_map = "./functions/get-incoming-orange/deno.json"
 # Uncomment to specify a custom file path to the entrypoint.
 # Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
 entrypoint = "./functions/get-incoming-orange/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/get-incoming-orange/*.html" ]
+
+[functions.get-matchmaking-result]
+enabled = true
+verify_jwt = false
+import_map = "./functions/get-matchmaking-result/deno.json"
+entrypoint = "./functions/get-matchmaking-result/index.ts"
+
+[functions.get-metrics]
+enabled = true
+verify_jwt = false
+import_map = "./functions/get-metrics/deno.json"
+entrypoint = "./functions/get-metrics/index.ts"
