@@ -6,29 +6,13 @@ import {
   type ConversationMessage,
   type MatchScore,
 } from "../../lib/store";
-import { cn } from "../../lib/utils";
-
-const SUPABASE_URL =
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://localhost:54321";
-
-interface EdgeFunctionResponse {
-  status: string;
-  runId: string;
-  fruit: {
-    type: "apple" | "orange";
-    attributes: Record<string, unknown>;
-    preferences: Record<string, unknown>;
-  };
-  communication: {
-    attributes: string;
-    preferences: string;
-  };
-}
-
-interface RunResult {
-  id: string;
-  status: string;
-}
+import { cn, runEffect, errorToUiMessage } from "../../lib/utils";
+import {
+  startMatchmakingRun,
+  getMatchmakingResult,
+  type RunResult,
+  type EdgeFunctionResponse,
+} from "../../lib/api";
 
 const TERMINAL_STATUSES = [
   "COMPLETED",
@@ -43,15 +27,19 @@ export function ConversationPanel() {
     conversations,
     activeConversationId,
     isLoading,
+    error,
+    addConversation,
     updateConversation,
     setActiveConversation,
     setLoading,
+    setError,
     loadConversations,
     loadConversationMessages,
   } = useMatchmakingStore();
 
-  const [polling, setPolling] = useState<string | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollersRef = useRef<
+    Map<string, { intervalId: ReturnType<typeof setInterval>; controller: AbortController }>
+  >(new Map());
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   const activeConversation = conversations.find(
@@ -77,72 +65,87 @@ export function ConversationPanel() {
 
   const startPolling = useCallback(
     (runId: string) => {
-      setPolling(runId);
+      setError(null);
+      const controller = new AbortController();
 
-      // note for reviewer: interval polling is an intentional simplicity tradeoff for now.
-      // Production should migrate this flow to server-push (SSE/WebSocket or Trigger.dev realtime).
-      pollRef.current = setInterval(async () => {
-        try {
-          const res = await fetch(
-            `${SUPABASE_URL}/functions/v1/get-matchmaking-result?runId=${runId}`
-          );
-          if (!res.ok) return;
+      const pollOnce = () => {
+        runEffect(
+          getMatchmakingResult(runId, { signal: controller.signal }, 5000)
+        )
+          .then((data) => {
+            const result = data as RunResult;
+            if (!TERMINAL_STATUSES.includes(result.status)) return;
 
-          const data: RunResult = await res.json();
+            const entry = pollersRef.current.get(runId);
+            if (entry) {
+              clearInterval(entry.intervalId);
+              pollersRef.current.delete(runId);
+            }
 
-          if (TERMINAL_STATUSES.includes(data.status)) {
-            if (pollRef.current) clearInterval(pollRef.current);
-            setPolling(null);
-
-            if (data.status === "COMPLETED") {
+            if (result.status === "COMPLETED") {
               updateConversation(runId, { status: "completed" });
             } else {
               updateConversation(runId, { status: "error" });
             }
 
-            await loadConversations();
-            await loadConversationMessages(runId);
+            loadConversations();
+            loadConversationMessages(runId);
             setLoading(false);
-          }
-        } catch {
-          // Silently retry on next interval
-        }
-      }, 2500);
+          })
+          .catch((err) => {
+            if (controller.signal.aborted) return;
+            const entry = pollersRef.current.get(runId);
+            if (entry) {
+              clearInterval(entry.intervalId);
+              pollersRef.current.delete(runId);
+            }
+            setError(errorToUiMessage(err));
+            setLoading(false);
+          });
+      };
+
+      pollOnce();
+      const intervalId = setInterval(pollOnce, 2500);
+      pollersRef.current.set(runId, { intervalId, controller });
     },
-    [updateConversation, setLoading, loadConversations, loadConversationMessages]
+    [updateConversation, setLoading, setError, loadConversations, loadConversationMessages]
   );
 
   useEffect(() => {
     return () => {
-      if (pollRef.current) clearInterval(pollRef.current);
+      for (const { intervalId, controller } of pollersRef.current.values()) {
+        clearInterval(intervalId);
+        controller.abort();
+      }
+      pollersRef.current.clear();
     };
   }, []);
 
   const handleNewConversation = async (fruitType: "apple" | "orange") => {
     setLoading(true);
+    setError(null);
 
-    try {
-      const endpoint =
-        fruitType === "apple" ? "get-incoming-apple" : "get-incoming-orange";
-
-      const res = await fetch(`${SUPABASE_URL}/functions/v1/${endpoint}`, {
-        method: "POST",
+    runEffect(startMatchmakingRun(fruitType))
+      .then((data) => {
+        const runId = (data as EdgeFunctionResponse).runId;
+        // Add optimistically so the panel shows the new conversation immediately
+        // and we avoid a flash of "Start a Conversation" while loadConversations is in flight
+        addConversation({
+          id: runId,
+          type: fruitType,
+          status: "active",
+          messages: [],
+          createdAt: Date.now(),
+        });
+        setActiveConversation(runId);
+        startPolling(runId);
+        loadConversations();
+        loadConversationMessages(runId);
+      })
+      .catch((err) => {
+        setLoading(false);
+        setError(errorToUiMessage(err));
       });
-
-      if (!res.ok) throw new Error(`Edge function failed: ${res.status}`);
-
-      const data: EdgeFunctionResponse = await res.json();
-      const runId = data.runId;
-
-      setActiveConversation(runId);
-      startPolling(runId);
-      // Refresh conversations/messages from the backend so the UI reflects DB state
-      await loadConversations();
-      await loadConversationMessages(runId);
-    } catch (error) {
-      setLoading(false);
-      console.error("Failed to start conversation:", error);
-    }
   };
 
   return (
@@ -153,6 +156,19 @@ export function ConversationPanel() {
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
             Conversations
           </h3>
+          {error && (
+            <div className="mb-3 p-2 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 flex items-start gap-2">
+              <p className="flex-1 text-xs text-red-700 dark:text-red-300">{error}</p>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                className="flex-shrink-0 text-red-600 dark:text-red-400 hover:underline text-xs"
+                aria-label="Dismiss error"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           <div className="flex gap-2">
             <button
               onClick={() => handleNewConversation("apple")}
@@ -174,7 +190,7 @@ export function ConversationPanel() {
         <nav className="flex-1 overflow-y-auto min-h-0">
           {conversations.length === 0 ? (
             <div className="p-4 text-center text-sm text-muted">
-              No conversations yet
+              {isLoading ? "Loading conversations…" : "No conversations yet"}
             </div>
           ) : (
             <ul className="p-2 space-y-0.5">
@@ -239,7 +255,7 @@ export function ConversationPanel() {
                   fruitType={activeConversation.type}
                 />
               ))}
-              {activeConversation.status === "active" && polling && (
+              {activeConversation.status === "active" && (
                 <div className="flex items-center gap-2 text-sm text-muted animate-pulse-subtle pl-11">
                   <span className="inline-block h-2 w-2 rounded-full bg-pear" />
                   Searching for matches...

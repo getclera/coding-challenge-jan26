@@ -1,37 +1,10 @@
-const SUPABASE_URL =
-  process.env.SUPABASE_URL ??
-  process.env.NEXT_PUBLIC_SUPABASE_URL ??
-  "http://localhost:54321";
-
-export interface ScoreDistribution {
-  low: number;
-  medium: number;
-  high: number;
-  excellent: number;
-}
-
-export interface TopPair {
-  id: string;
-  appleId: string;
-  orangeId: string;
-  appleToOrangeScore: number;
-  orangeToAppleScore: number;
-  mutualScore: number;
-  llmResponse?: string;
-  createdAt: string;
-}
-
-export interface DashboardMetrics {
-  totalApples: number;
-  totalOranges: number;
-  totalMatches: number;
-  avgMutualScore: number;
-  avgAppleToOrange: number;
-  avgOrangeToApple: number;
-  matchCoverage: number;
-  scoreDistribution: ScoreDistribution;
-  topPairs: TopPair[];
-}
+import { runEffectOr } from "../../lib/utils";
+import {
+  getMetrics,
+  type DashboardMetrics,
+  type ScoreDistribution,
+  type TopPair,
+} from "../../lib/api";
 
 const EMPTY_METRICS: DashboardMetrics = {
   totalApples: 0,
@@ -46,19 +19,7 @@ const EMPTY_METRICS: DashboardMetrics = {
 };
 
 export async function getDashboardData(): Promise<DashboardMetrics> {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/get-metrics`, {
-      cache: "no-store",
-    });
-
-    if (!res.ok) {
-      console.error(`get-metrics failed: ${res.status}`);
-      return EMPTY_METRICS;
-    }
-
-    return (await res.json()) as DashboardMetrics;
-  } catch (error) {
-    console.error("Failed to fetch dashboard metrics:", error);
-    return EMPTY_METRICS;
-  }
+  return runEffectOr(getMetrics(), EMPTY_METRICS);
 }
+
+export type { DashboardMetrics, ScoreDistribution, TopPair };

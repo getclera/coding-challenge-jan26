@@ -1,8 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-
-const SUPABASE_URL =
-  process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://localhost:54321";
+import { runEffect, errorToUiMessage } from "./utils";
+import { getConversations, getConversationThread } from "./api";
 
 export interface FruitData {
   type: "apple" | "orange";
@@ -123,74 +122,69 @@ export const useMatchmakingStore = create<MatchmakingState>()(
         reset: () => set(initialState),
 
         loadConversations: async () => {
-          try {
-            const res = await fetch(
-              `${SUPABASE_URL}/functions/v1/get-conversations`
-            );
-            if (!res.ok) return;
-            const conversations = await res.json() as Array<{
-              id: string;
-              fruit_type: "apple" | "orange";
-              fruit_id?: string;
-              status: "active" | "completed" | "error";
-              created_at: string;
-            }>;
-
-            set((state) => ({
-              conversations: conversations.map((c) => {
-                const normalizedId = c.id.replace(/^conversation:/, "");
-                const existing = state.conversations.find((conv) => conv.id === normalizedId);
-                return (
-                  existing ?? {
-                    id: normalizedId,
-                    type: c.fruit_type,
-                    status: c.status,
-                    createdAt: new Date(c.created_at).getTime(),
-                    messages: [],
-                  }
+          set({ isLoading: true, error: null });
+          runEffect(getConversations())
+            .then((conversations) => {
+              set((state) => {
+                const fromApi = conversations.map((c) => {
+                  const normalizedId = c.id.replace(/^conversation:/, "");
+                  const existing = state.conversations.find((conv) => conv.id === normalizedId);
+                  return (
+                    existing ?? {
+                      id: normalizedId,
+                      type: c.fruit_type,
+                      status: c.status,
+                      createdAt: new Date(c.created_at).getTime(),
+                      messages: [],
+                    }
+                  );
+                });
+                const apiIds = new Set(fromApi.map((c) => c.id));
+                // Keep optimistic (active) conversations not yet returned by the API
+                const optimistic = state.conversations.filter(
+                  (c) => c.status === "active" && !apiIds.has(c.id)
                 );
-              }),
-            }));
-          } catch {
-            // ignore, UI can retry
-          }
+                return {
+                  conversations: [...optimistic, ...fromApi],
+                  isLoading: false,
+                  error: null,
+                };
+              });
+            })
+            .catch((err) => {
+              set({
+                isLoading: false,
+                error: errorToUiMessage(err),
+              });
+            });
         },
 
         loadConversationMessages: async (conversationId: string) => {
-          try {
-            const res = await fetch(
-              `${SUPABASE_URL}/functions/v1/get-conversation-thread?conversationId=${conversationId}`
-            );
-            if (!res.ok) return;
-            const messages = await res.json() as Array<{
-              id: string;
-              role: "system" | "fruit" | "matchmaker";
-              content: string;
-              is_matches?: boolean;
-              top_matches?: MatchScore[];
-              created_at: string;
-            }>;
-
-            set((state) => ({
-              conversations: state.conversations.map((conv) =>
-                conv.id === conversationId
-                  ? {
-                      ...conv,
-                      messages: messages.map((m) => ({
-                        id: m.id,
-                        role: m.role,
-                        content: m.content,
-                        isMatches: m.is_matches,
-                        topMatches: m.top_matches,
-                        timestamp: new Date(m.created_at).getTime(),
-                      })),
-                    }
-                  : conv
-              ),
-            }));
-          } catch {
-            // ignore, UI can retry
-          }
+          set({ error: null });
+          runEffect(getConversationThread(conversationId))
+            .then((messages) => {
+              set((state) => ({
+                conversations: state.conversations.map((conv) =>
+                  conv.id === conversationId
+                    ? {
+                        ...conv,
+                        messages: messages.map((m) => ({
+                          id: m.id,
+                          role: m.role,
+                          content: m.content,
+                          isMatches: m.is_matches,
+                          topMatches: m.top_matches,
+                          timestamp: new Date(m.created_at).getTime(),
+                        })),
+                      }
+                    : conv
+                ),
+                error: null,
+              }));
+            })
+            .catch((err) => {
+              set({ error: errorToUiMessage(err) });
+            });
         },
       }),
     { name: "MatchmakingStore" }
