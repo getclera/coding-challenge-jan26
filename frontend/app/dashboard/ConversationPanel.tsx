@@ -52,7 +52,7 @@ export function ConversationPanel() {
 
   const [polling, setPolling] = useState<string | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
 
   const activeConversation = conversations.find(
     (c) => c.id === activeConversationId
@@ -61,8 +61,19 @@ export function ConversationPanel() {
   useEffect(() => {
     // Initial load from SurrealDB-backed APIs
     loadConversations();
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeConversation?.messages.length, loadConversations]);
+  }, [loadConversations]);
+
+  useEffect(() => {
+    if (!activeConversation) return;
+
+    const container = messagesContainerRef.current;
+    if (!container) return;
+
+    container.scrollTo({
+      top: container.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [activeConversationId, activeConversation?.messages.length]);
 
   const startPolling = useCallback(
     (runId: string) => {
@@ -218,7 +229,7 @@ export function ConversationPanel() {
 
       {/* Right: active conversation thread */}
       <div className="flex-1 min-w-0 flex flex-col bg-zinc-50/50 dark:bg-zinc-900/30">
-        <div className="flex-1 min-h-0 overflow-y-auto p-4">
+        <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-4">
           {activeConversation ? (
             <div className="space-y-4">
               {activeConversation.messages.map((msg) => (
@@ -234,7 +245,6 @@ export function ConversationPanel() {
                   Searching for matches...
                 </div>
               )}
-              <div ref={messagesEndRef} />
             </div>
           ) : (
             <div className="flex h-full min-h-[380px] items-center justify-center text-muted">
