@@ -9,6 +9,22 @@ interface MatchFruitPayload {
   topK?: number;
 }
 
+interface ParsedRecordId {
+  table: string;
+  key: string;
+}
+
+function parseRecordId(recordId: string): ParsedRecordId {
+  const separatorIndex = recordId.indexOf(":");
+  if (separatorIndex <= 0 || separatorIndex === recordId.length - 1) {
+    throw new Error(`Invalid Surreal record id: ${recordId}`);
+  }
+  return {
+    table: recordId.slice(0, separatorIndex),
+    key: recordId.slice(separatorIndex + 1),
+  };
+}
+
 function buildResponse(
   fruitType: Fruit["type"] | null,
   matches: MatchResult[],
@@ -60,13 +76,26 @@ export const computeFruitMatchesTask = task({
       const [fromId, toId] = fruit.type === "apple"
         ? [fruitId, match.candidateId]
         : [match.candidateId, fruitId];
+      const fromRecord = parseRecordId(fromId);
+      const toRecord = parseRecordId(toId);
 
       await querySurreal(
-        `DELETE matched WHERE in = ${fromId} AND out = ${toId};
-         RELATE ${fromId}->matched->${toId} SET
-           apple_to_orange_score = ${match.appleToOrangeScore},
-           orange_to_apple_score = ${match.orangeToAppleScore},
-           mutual_score = ${match.mutualScore};`,
+        `DELETE matched
+         WHERE in = type::thing($fromTable, $fromKey)
+           AND out = type::thing($toTable, $toKey);
+         RELATE type::thing($fromTable, $fromKey)->matched->type::thing($toTable, $toKey) SET
+           apple_to_orange_score = $appleToOrangeScore,
+           orange_to_apple_score = $orangeToAppleScore,
+           mutual_score = $mutualScore;`,
+        {
+          fromTable: fromRecord.table,
+          fromKey: fromRecord.key,
+          toTable: toRecord.table,
+          toKey: toRecord.key,
+          appleToOrangeScore: match.appleToOrangeScore,
+          orangeToAppleScore: match.orangeToAppleScore,
+          mutualScore: match.mutualScore,
+        },
       );
     }
 

@@ -25,6 +25,29 @@ interface MatchmakingPayload {
   };
 }
 
+interface ParsedRecordId {
+  table: string;
+  key: string;
+}
+
+function assertFruitTable(table: string): "apple" | "orange" {
+  if (table !== "apple" && table !== "orange") {
+    throw new Error(`Invalid fruit table: ${table}`);
+  }
+  return table;
+}
+
+function parseRecordId(recordId: string): ParsedRecordId {
+  const separatorIndex = recordId.indexOf(":");
+  if (separatorIndex <= 0 || separatorIndex === recordId.length - 1) {
+    throw new Error(`Invalid Surreal record id: ${recordId}`);
+  }
+  return {
+    table: recordId.slice(0, separatorIndex),
+    key: recordId.slice(separatorIndex + 1),
+  };
+}
+
 // ============================================================================
 // LLM Communication
 // ============================================================================
@@ -93,13 +116,14 @@ export const matchmakingPipelineTask = task({
       failures happen between DB and LLM stages.
     */
     const { fruit, communication } = payload;
+    const fruitTable = assertFruitTable(fruit.type);
     const conversationId = ctx.run.id;
     const oppositeType = fruit.type === "apple" ? "orange" : "apple";
 
     // Step 1: Store incoming fruit in SurrealDB
     logger.info("Storing fruit in SurrealDB...");
     const insertResult = await querySurreal<FruitRecord[]>(
-      `CREATE ${fruit.type} CONTENT $record;`,
+      `CREATE ${fruitTable} CONTENT $record;`,
       {
         record: {
           type: fruit.type,
@@ -140,13 +164,23 @@ export const matchmakingPipelineTask = task({
       const [fromId, toId] = fruit.type === "apple"
         ? [fruitId, match.candidateId]
         : [match.candidateId, fruitId];
+      const fromRecord = parseRecordId(fromId);
+      const toRecord = parseRecordId(toId);
 
-      // Inline record IDs directly — LET vars serialize as strings, not record refs
       await querySurreal(
-        `RELATE ${fromId}->matched->${toId} SET
-          apple_to_orange_score = ${match.appleToOrangeScore},
-          orange_to_apple_score = ${match.orangeToAppleScore},
-          mutual_score = ${match.mutualScore};`,
+        `RELATE type::thing($fromTable, $fromKey)->matched->type::thing($toTable, $toKey) SET
+          apple_to_orange_score = $appleToOrangeScore,
+          orange_to_apple_score = $orangeToAppleScore,
+          mutual_score = $mutualScore;`,
+        {
+          fromTable: fromRecord.table,
+          fromKey: fromRecord.key,
+          toTable: toRecord.table,
+          toKey: toRecord.key,
+          appleToOrangeScore: match.appleToOrangeScore,
+          orangeToAppleScore: match.orangeToAppleScore,
+          mutualScore: match.mutualScore,
+        },
       );
     }
       logger.info(`Stored ${matches.length} match edges`);
@@ -170,11 +204,21 @@ export const matchmakingPipelineTask = task({
       const [fromId, toId] = fruit.type === "apple"
         ? [fruitId, bestMatch.candidateId]
         : [bestMatch.candidateId, fruitId];
+      const fromRecord = parseRecordId(fromId);
+      const toRecord = parseRecordId(toId);
 
-      // Escape the LLM response for safe inline embedding
-      const escapedResponse = llmResponse.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n");
       await querySurreal(
-        `UPDATE matched SET llm_response = '${escapedResponse}' WHERE in = ${fromId} AND out = ${toId};`,
+        `UPDATE matched
+         SET llm_response = $llmResponse
+         WHERE in = type::thing($fromTable, $fromKey)
+           AND out = type::thing($toTable, $toKey);`,
+        {
+          llmResponse,
+          fromTable: fromRecord.table,
+          fromKey: fromRecord.key,
+          toTable: toRecord.table,
+          toKey: toRecord.key,
+        },
       );
 
       // Step 7: Persist matchmaker message and mark conversation completed in SurrealDB

@@ -79,9 +79,10 @@ Deno.test("get-conversations: returns rows for GET with limit/status filters", a
     assertEquals(response.status, 200);
     assertEquals(capturedAuthHeader.startsWith("Basic "), true);
     assertEquals(capturedBody.includes("FROM conversation"), true);
-    assertEquals(capturedBody.includes("WHERE status = $status"), true);
-    assertEquals(capturedBody.includes("LIMIT 25"), true);
+    assertEquals(capturedBody.includes("WHERE ($status IS NONE OR status = $status)"), true);
+    assertEquals(capturedBody.includes("LIMIT $limit"), true);
     assertEquals(capturedBody.includes('LET $status = "completed";'), true);
+    assertEquals(capturedBody.includes("LET $limit = 25;"), true);
 
     const rows = await response.json();
     assertEquals(Array.isArray(rows), true);
@@ -113,7 +114,7 @@ Deno.test("get-conversations: falls back to safe default limit", async () => {
     );
 
     assertEquals(response.status, 200);
-    assertEquals(capturedBody.includes("LIMIT 50"), true);
+    assertEquals(capturedBody.includes("LET $limit = 50;"), true);
   } finally {
     globalThis.fetch = originalFetch;
   }
