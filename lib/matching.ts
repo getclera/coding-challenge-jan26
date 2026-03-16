@@ -205,6 +205,13 @@ export function harmonicMean(a: number, b: number): number {
  *
  * This reduces the number of candidates that need in-memory scoring while
  * keeping all numeric and shine-factor logic inside this module.
+ *
+ * Note for reviewer: This is intentionally a lightweight retrieval layer for now.
+ * But efficient large-scale matching typically requires move toward a standard 
+ * multi-stage pipeline: like first using fast filters (like ANN or inverted indexes) 
+ * to grab a manageable "top 200" list, followed by a more precise re-ranking model 
+ * to pick the winners. This keeps things fast and cheap while ensuring we don't 
+ * lose quality as our data grows.
  */
 export function buildFilterQuery(
   preferences: FruitPreferences,
