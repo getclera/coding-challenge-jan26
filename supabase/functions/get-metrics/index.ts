@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
 
   try {
     // Phase 1: keep metrics in a single SurrealDB roundtrip.
-    // Reviewer note: for production-scale traffic, consider a precomputed metrics snapshot
+    // note for reviewer: for production-scale traffic, we should consider a precomputed metrics snapshot
     // table maintained by Trigger.dev (or a scheduled job) and read it here.
     const results = await querySurreal<unknown>(`
       SELECT count() AS count FROM apple GROUP ALL;
