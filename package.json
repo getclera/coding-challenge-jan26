@@ -13,7 +13,11 @@
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:functions:serve": "supabase functions serve --no-verify-jwt --env-file supabase/.env.local",
-    "lint": "eslint \"**/*.{ts,tsx}\""
+    "lint": "eslint \"**/*.{ts,tsx}\"",
+    "test": "pnpm test:unit && pnpm test:edge",
+    "test:unit": "vitest run",
+    "test:unit:watch": "vitest",
+    "test:edge": "deno test --config supabase/functions/_shared/deno.json --allow-net --allow-env supabase/functions/_shared/generateFruit.test.ts supabase/functions/tests/edge_functions_test.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
