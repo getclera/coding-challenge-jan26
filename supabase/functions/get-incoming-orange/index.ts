@@ -1,16 +1,16 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { generateOrange, communicateAttributes, communicatePreferences } from "../_shared/generateFruit.ts";
+import { triggerTask } from "../_shared/triggerClient.ts";
 
 /**
  * Get Incoming Orange Edge Function
  *
- * Task Flow:
- * 1. Generate a new orange instance
- * 2. Capture the new orange's communication (attributes and preferences)
- * 3. Store the new orange in SurrealDB
- * 4. Match the new orange to existing apples
- * 5. Communicate matching results back to the orange via LLM
+ * Thin receiver that:
+ * 1. Generates a new orange with attributes and preferences
+ * 2. Captures communication text
+ * 3. Triggers a Trigger.dev background task for matching + LLM
+ * 4. Returns immediately with the fruit data and task run ID
  */
 
 // CORS headers for local development
@@ -31,23 +31,30 @@ Deno.serve(async (req) => {
     const orange = generateOrange();
 
     // Step 2: Capture the orange's communication
-    // The orange expresses its attributes and preferences
-    const orangeAttrs = communicateAttributes(orange);
-    const orangePrefs = communicatePreferences(orange);
+    const communication = {
+      attributes: communicateAttributes(orange),
+      preferences: communicatePreferences(orange),
+    };
 
-    // Step 3: Store the new orange in SurrealDB
-    // TODO: Implement orange storage logic
-
-    // Step 4: Match the new orange to existing apples
-    // TODO: Implement orange matching logic
-
-    // Step 5: Communicate matching results via LLM
-    // TODO: Implement matching results communication logic
-
-    return new Response(JSON.stringify({ message: "Orange received" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
+    // Step 3: Trigger background matchmaking task
+    const runHandle = await triggerTask("matchmaking", {
+      fruit: orange,
+      communication,
     });
+
+    // Step 4: Return immediately with fruit data + run ID
+    return new Response(
+      JSON.stringify({
+        status: "started",
+        runId: runHandle.id,
+        fruit: orange,
+        communication,
+      }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      },
+    );
   } catch (error) {
     console.error("Error processing incoming orange:", error);
     return new Response(
@@ -58,7 +65,7 @@ Deno.serve(async (req) => {
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 500,
-      }
+      },
     );
   }
 });

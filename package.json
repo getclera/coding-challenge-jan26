@@ -10,7 +10,17 @@
     "supabase:functions:serve": "supabase functions serve"
   },
   "devDependencies": {
-    "supabase": "^2.23.4"
+    "@trigger.dev/build": "4.4.3",
+    "supabase": "^2.78.1"
+  },
+  "dependencies": {
+    "@ai-sdk/openai": "^3.0.41",
+    "@trigger.dev/sdk": "4.4.3",
+    "ai": "^6.0.116"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "supabase"
+    ]
   }
 }
-

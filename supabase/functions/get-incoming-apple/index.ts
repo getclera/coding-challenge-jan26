@@ -1,16 +1,16 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { generateApple, communicateAttributes, communicatePreferences } from "../_shared/generateFruit.ts";
+import { triggerTask } from "../_shared/triggerClient.ts";
 
 /**
  * Get Incoming Apple Edge Function
  *
- * Task Flow:
- * 1. Generate a new apple instance
- * 2. Capture the new apple's communication (attributes and preferences)
- * 3. Store the new apple in SurrealDB
- * 4. Match the new apple to existing oranges
- * 5. Communicate matching results back to the apple via LLM
+ * Thin receiver that:
+ * 1. Generates a new apple with attributes and preferences
+ * 2. Captures communication text
+ * 3. Triggers a Trigger.dev background task for matching + LLM
+ * 4. Returns immediately with the fruit data and task run ID
  */
 
 // CORS headers for local development
@@ -31,23 +31,30 @@ Deno.serve(async (req) => {
     const apple = generateApple();
 
     // Step 2: Capture the apple's communication
-    // The apple expresses its attributes and preferences
-    const appleAttrs = communicateAttributes(apple);
-    const applePrefs = communicatePreferences(apple);
+    const communication = {
+      attributes: communicateAttributes(apple),
+      preferences: communicatePreferences(apple),
+    };
 
-    // Step 3: Store the new apple in SurrealDB
-    // TODO: Implement apple storage logic
-
-    // Step 4: Match the new apple to existing oranges
-    // TODO: Implement apple matching logic
-
-    // Step 5: Communicate matching results via LLM
-    // TODO: Implement matching results communication logic
-
-    return new Response(JSON.stringify({ message: "Apple received" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
+    // Step 3: Trigger background matchmaking task
+    const runHandle = await triggerTask("matchmaking", {
+      fruit: apple,
+      communication,
     });
+
+    // Step 4: Return immediately with fruit data + run ID
+    return new Response(
+      JSON.stringify({
+        status: "started",
+        runId: runHandle.id,
+        fruit: apple,
+        communication,
+      }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200,
+      },
+    );
   } catch (error) {
     console.error("Error processing incoming apple:", error);
     return new Response(
@@ -58,7 +65,7 @@ Deno.serve(async (req) => {
       {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 500,
-      }
+      },
     );
   }
 });
