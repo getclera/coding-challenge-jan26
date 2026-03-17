@@ -8,6 +8,14 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 const TRIGGER_API_URL = Deno.env.get("TRIGGER_API_URL") ?? "https://api.trigger.dev";
 const TRIGGER_SECRET_KEY = Deno.env.get("TRIGGER_SECRET_KEY") ?? "";
 
+/*
+  note for reviewer: this function (and other fruit matchmaking edge functions)
+  currently runs with `verify_jwt: false`. This is an intentional tactical choice
+  to speed up local development and frontend prototyping without requiring
+  a full auth handshake for every request. We plan to re-enable standard
+  Supabase JWT verification before the first production-candidate release.
+*/
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":

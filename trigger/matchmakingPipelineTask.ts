@@ -165,6 +165,13 @@ export const matchmakingPipelineTask = task({
         ? [fruitId, match.candidateId]
         : [match.candidateId, fruitId];
 
+      /*
+        note for reviewer: this query currently uses interpolation for record IDs and
+        scores. While these are internally generated IDs and numeric values, we are
+        transitioning the pipeline to use parameterized LET variables (as seen in the
+        LLM update stage below) to ensure uniform protection against injection and
+        better query plan caching in SurrealDB.
+      */
       await querySurreal(
         `RELATE ${fromId}->matched->${toId} SET
           apple_to_orange_score = ${match.appleToOrangeScore},

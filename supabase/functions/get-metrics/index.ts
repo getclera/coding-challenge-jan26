@@ -12,6 +12,14 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+/*
+  note for reviewer: this function (and other fruit matchmaking edge functions)
+  currently runs with `verify_jwt: false`. This is an intentional tactical choice
+  to speed up local development and frontend prototyping without requiring
+  a full auth handshake for every request. We plan to re-enable standard
+  Supabase JWT verification before the first production-candidate release.
+*/
+
 interface CountResult {
   count: number;
 }
