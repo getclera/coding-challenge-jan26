@@ -32,11 +32,9 @@ interface MockTaskResponse {
     matches: MockMatch[];
 }
 
-interface MockTask {
-    run: (payload: unknown) => Promise<MockTaskResponse>;
-}
-
-const task = computeFruitMatchesTask as unknown as MockTask;
+const task = computeFruitMatchesTask as unknown as {
+    run: (payload: any) => Promise<MockTaskResponse>;
+};
 
 describe("Trigger.dev Tasks - computeFruitMatchesTask", () => {
   beforeEach(() => {

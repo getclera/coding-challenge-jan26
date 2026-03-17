@@ -17,7 +17,7 @@
     "test": "pnpm test:unit && pnpm test:edge",
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
-    "test:edge": "deno test --config supabase/functions/_shared/deno.json --allow-net --allow-env supabase/functions/_shared/generateFruit.test.ts supabase/functions/tests/edge_functions_test.ts"
+    "test:edge": "deno test --config supabase/functions/_shared/deno.json --allow-net --allow-env --allow-read supabase/functions/"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
