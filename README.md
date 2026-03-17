@@ -92,7 +92,8 @@ curl http://127.0.0.1:54321/functions/v1/get-incoming-orange -H "Content-Type: a
 ```
 
 ```bash
-# Start Trigger.dev background worker (in a separate terminal, you need to Secret KEY from trigger.dev and do the initial setup)
+# Start Trigger.dev background worker (in a separate terminal, you need to Secret KEY and Project ID from trigger.dev and do the initial setup)
+# Put project id in trigger.config.ts and secret key in .env file and supabase .env.local file
 pnpm exec trigger dev
 ```
 
