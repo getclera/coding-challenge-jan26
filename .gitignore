@@ -46,4 +46,9 @@ coverage/
 # Misc
 *.log
 .vercel
+surrealdb-data/
 
+# Trigger
+.trigger
+# database state
+.surrealdb/

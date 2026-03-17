@@ -1,0 +1,14 @@
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v2.2
+    container_name: clera-surrealdb
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./.surrealdb:/data
+    command: start --user root --pass root file:/data/srdb.db
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

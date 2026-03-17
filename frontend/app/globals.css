@@ -114,6 +114,7 @@ body {
   padding: 1.5rem;
   box-shadow: var(--shadow-sm);
   transition: all 0.2s ease;
+  overflow: visible;
 }
 
 .metric-card:hover {

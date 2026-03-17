@@ -82,6 +82,22 @@ export class ApiError {
 }
 
 /**
+ * Maps Effect API errors to user-facing message.
+ */
+export function errorToUiMessage(error: FetchError | ApiError): string {
+  switch (error._tag) {
+    case "FetchError":
+      return error.message || "Network error. Please retry.";
+    case "ApiError":
+      if (error.status >= 500) return "Server error. Please try again later.";
+      if (error.status === 404) return "Not found.";
+      return error.message || `Request failed (${error.status}).`;
+    default:
+      return "Something went wrong. Please retry.";
+  }
+}
+
+/**
  * Fetches JSON from a URL with typed error handling.
  *
  * @example

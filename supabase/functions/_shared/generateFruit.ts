@@ -5,43 +5,21 @@
  * and reasonably relaxed preferences.
  */
 
-// ============================================================================
-// Types
-// ============================================================================
+import type {
+  FruitType,
+  ShineFactor,
+  FruitAttributes,
+  FruitPreferences,
+  Fruit,
+} from "../../../lib/types.ts";
 
-export type FruitType = "apple" | "orange";
-export type ShineFactor = "dull" | "neutral" | "shiny" | "extraShiny";
-
-export interface FruitAttributes {
-  size: number | null;
-  weight: number | null;
-  hasStem: boolean | null;
-  hasLeaf: boolean | null;
-  hasWorm: boolean | null;
-  shineFactor: ShineFactor | null;
-  hasChemicals: boolean | null;
-}
-
-export interface NumberRange {
-  min?: number;
-  max?: number;
-}
-
-export interface FruitPreferences {
-  size?: NumberRange;
-  weight?: NumberRange;
-  hasStem?: boolean;
-  hasLeaf?: boolean;
-  hasWorm?: boolean;
-  shineFactor?: ShineFactor | ShineFactor[];
-  hasChemicals?: boolean;
-}
-
-export interface Fruit {
-  type: FruitType;
-  attributes: FruitAttributes;
-  preferences: FruitPreferences;
-}
+export type {
+  FruitType,
+  ShineFactor,
+  FruitAttributes,
+  FruitPreferences,
+  Fruit,
+};
 
 // ============================================================================
 // Constants

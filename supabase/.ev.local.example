@@ -1,0 +1,3 @@
+# Trigger.dev
+TRIGGER_SECRET_KEY=ADD_YOUR_SECRET 
+TRIGGER_API_URL=https://api.trigger.dev

@@ -50,9 +50,16 @@ frontend/
 ### State Management (`lib/store.ts`)
 
 The Zustand store is pre-configured with:
-- Types for `Apple`, `Orange`, `Match`, and `Conversation`
+- Types for `Match` and `Conversation`
 - Actions for managing state
-- Persistence middleware (saves to localStorage)
+- Server-backed loading helpers that hydrate state from Supabase Edge Functions
+
+SurrealDB is the single source of truth for:
+- Fruits (`apple`, `orange`)
+- Match edges (`matched`)
+- Conversation history (`conversation`, `conversation_message`)
+
+The frontend store is a thin cache over these APIs; clearing your browser storage no longer deletes domain data.
 
 ### Styling (`app/globals.css`)
 
