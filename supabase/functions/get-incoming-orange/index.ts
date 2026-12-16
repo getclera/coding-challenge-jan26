@@ -1,6 +1,6 @@
 // Setup type definitions for built-in Supabase Runtime APIs
 import "@supabase/functions-js/edge-runtime.d.ts";
-import { generateOrange, communicateAttributes, communicatePreferences } from "../_shared/generateFruit.ts";
+import { handleArrival } from "../_shared/arrival.ts";
 
 /**
  * Get Incoming Orange Edge Function
@@ -11,54 +11,7 @@ import { generateOrange, communicateAttributes, communicatePreferences } from ".
  * 3. Store the new orange in SurrealDB
  * 4. Match the new orange to existing apples
  * 5. Communicate matching results back to the orange via LLM
+ *
+ * All five steps live in _shared/arrival.ts, shared with get-incoming-apple.
  */
-
-// CORS headers for local development
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
-Deno.serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
-
-  try {
-    // Step 1: Generate a new orange instance
-    const orange = generateOrange();
-
-    // Step 2: Capture the orange's communication
-    // The orange expresses its attributes and preferences
-    const orangeAttrs = communicateAttributes(orange);
-    const orangePrefs = communicatePreferences(orange);
-
-    // Step 3: Store the new orange in SurrealDB
-    // TODO: Implement orange storage logic
-
-    // Step 4: Match the new orange to existing apples
-    // TODO: Implement orange matching logic
-
-    // Step 5: Communicate matching results via LLM
-    // TODO: Implement matching results communication logic
-
-    return new Response(JSON.stringify({ message: "Orange received" }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
-    });
-  } catch (error) {
-    console.error("Error processing incoming orange:", error);
-    return new Response(
-      JSON.stringify({
-        error: "Failed to process incoming orange",
-        details: error instanceof Error ? error.message : "Unknown error",
-      }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
-      }
-    );
-  }
-});
+Deno.serve((req) => handleArrival(req, "orange"));

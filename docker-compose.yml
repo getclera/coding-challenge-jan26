@@ -1,0 +1,6 @@
+services:
+  surrealdb:
+    image: surrealdb/surrealdb:v4.1.0
+    command: start --user root --pass root --bind 0.0.0.0:8000 memory
+    ports:
+      - "8000:8000"
