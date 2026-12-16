@@ -1,3 +1,33 @@
+# Running it
+
+Needs Docker, Node 20+ and pnpm.
+
+```bash
+# 1. Install
+pnpm install
+(cd frontend && pnpm install)
+
+# 2. SurrealDB + seed data
+pnpm db:up
+pnpm db:seed
+
+# 3. Edge functions (without an API key, messages fall back to a template)
+cp supabase/functions/.env.example supabase/functions/.env   # add ANTHROPIC_API_KEY
+npx supabase start
+npx supabase functions serve --no-verify-jwt                  # separate terminal
+
+# 4. Frontend
+cp frontend/.env.example frontend/.env.local
+(cd frontend && pnpm dev)                                     # http://localhost:3000/dashboard
+
+# Tests
+pnpm test
+```
+
+Click **New apple** or **New orange** on the Conversations tab to start a conversation.
+
+---
+
 # Coding Challenge - Matchmaking System
 
 ## Introduction
