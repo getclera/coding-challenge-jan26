@@ -2,15 +2,23 @@
   "name": "coding-challenge-jan26",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Matchmaking system - apples and oranges",
   "scripts": {
+    "db:up": "docker compose up -d",
+    "db:seed": "tsx surrealdb/seed.ts",
+    "db:seed-text": "tsx surrealdb/generate-seed-text.ts",
     "supabase": "supabase",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
-    "supabase:functions:serve": "supabase functions serve"
+    "supabase:functions:serve": "supabase functions serve",
+    "test": "tsx --test supabase/functions/_shared/score.test.ts supabase/functions/_shared/importance.test.ts supabase/functions/_shared/messages.test.ts supabase/functions/_shared/metrics.test.ts"
   },
   "devDependencies": {
-    "supabase": "^2.23.4"
+    "supabase": "^2.23.4",
+    "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "surrealdb": "^2.2.2"
   }
 }
-
