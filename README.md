@@ -1,5 +1,7 @@
 # Running it
 
+How it works and known limitations: [submission.md](submission.md).
+
 Needs Docker, Node 20+ and pnpm.
 
 ```bash
