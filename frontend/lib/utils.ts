@@ -1,15 +1,8 @@
-import { Effect, pipe, Schedule, Duration } from "effect";
+import { Effect, pipe, Duration } from "effect";
 
 // =============================================================================
 // UTILITY FUNCTIONS
 // =============================================================================
-
-/**
- * Generates a unique ID
- */
-export function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-}
 
 /**
  * Formats a date for display
@@ -49,13 +42,6 @@ export function formatRelativeTime(date: Date | string): string {
  */
 export function cn(...classes: (string | undefined | null | false)[]): string {
   return classes.filter(Boolean).join(" ");
-}
-
-/**
- * Delays execution for a given number of milliseconds
- */
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 // =============================================================================
@@ -114,20 +100,6 @@ export const fetchJson = <T>(
   );
 
 /**
- * Fetches JSON with automatic retry (useful for flaky edge functions).
- */
-export const fetchJsonWithRetry = <T>(
-  url: string,
-  options?: RequestInit,
-  maxRetries = 3
-): Effect.Effect<T, FetchError | ApiError> => {
-  const schedule = Schedule.exponential("100 millis").pipe(
-    Schedule.compose(Schedule.recurs(maxRetries))
-  );
-  return Effect.retry(fetchJson<T>(url, options), schedule);
-};
-
-/**
  * Fetches JSON with a timeout.
  */
 export const fetchJsonWithTimeout = <T>(
@@ -148,17 +120,3 @@ export const fetchJsonWithTimeout = <T>(
  */
 export const runEffect = <T, E>(effect: Effect.Effect<T, E>): Promise<T> =>
   Effect.runPromise(effect);
-
-/**
- * Run an effect with a fallback value on error.
- */
-export const runEffectOr = <T, E>(
-  effect: Effect.Effect<T, E>,
-  fallback: T
-): Promise<T> =>
-  Effect.runPromise(
-    pipe(
-      effect,
-      Effect.catchAll(() => Effect.succeed(fallback))
-    )
-  );

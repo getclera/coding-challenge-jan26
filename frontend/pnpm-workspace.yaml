@@ -1,5 +1,6 @@
 packages:
   - .
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
+# Both ship prebuilt binaries for every platform; their install scripts aren't needed.
+allowBuilds:
+  sharp: false
+  unrs-resolver: false

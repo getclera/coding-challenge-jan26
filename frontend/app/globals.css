@@ -1,73 +1,83 @@
 @import "tailwindcss";
 
 /* =============================================================================
-   CSS VARIABLES & THEME
+   TOKENS
    ============================================================================= */
 
 :root {
-  /* Colors - Light Mode */
-  --color-background: #fafafa;
-  --color-foreground: #0a0a0a;
-  --color-muted: #71717a;
+  --color-background: #f6f6f7;
+  --color-foreground: #18181b;
+  --color-muted: #6b6b74;
+  --color-faint: #a1a1aa;
   --color-border: #e4e4e7;
   --color-card: #ffffff;
   --color-card-hover: #f4f4f5;
+  --color-subtle: #f4f4f5;
 
-  /* Accent Colors */
-  --color-apple: #ef4444;
-  --color-apple-light: #fecaca;
-  --color-orange: #f97316;
-  --color-orange-light: #fed7aa;
-  --color-pear: #84cc16;
-  --color-pear-light: #d9f99d;
+  --color-apple: #dc2626;
+  --color-orange: #ea580c;
+  --color-pear: #5b9a2a;
+  --color-pear-ink: #3d6b1a; /* AA contrast as text */
+  --color-pear-tint: #eef6e6;
 
-  /* Primary Action */
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
+  --color-primary: #18181b;
+  --color-primary-hover: #3f3f46;
+  --color-on-primary: #ffffff;
+  --color-danger: #b91c1c;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1),
-    0 4px 6px -4px rgb(0 0 0 / 0.1);
+  /* Charts */
+  --viz-ours: #5b9a2a;
+  --viz-ours-soft: #c5dfa9;
+  --viz-baseline: #c4c4cc;
 
-  /* Border Radius */
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-background: #09090b;
-    --color-foreground: #fafafa;
+    --color-background: #0c0c0e;
+    --color-foreground: #f4f4f5;
     --color-muted: #a1a1aa;
+    --color-faint: #71717a;
     --color-border: #27272a;
-    --color-card: #18181b;
-    --color-card-hover: #27272a;
+    --color-card: #161618;
+    --color-card-hover: #1f1f22;
+    --color-subtle: #1f1f22;
 
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
-    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4),
-      0 4px 6px -4px rgb(0 0 0 / 0.3);
+    --color-apple: #f87171;
+    --color-orange: #fb923c;
+    --color-pear: #7cc142;
+    --color-pear-ink: #9fd66e;
+    --color-pear-tint: #1c2a12;
+
+    --color-primary: #f4f4f5;
+    --color-primary-hover: #d4d4d8;
+    --color-on-primary: #18181b;
+    --color-danger: #f87171;
+
+    --viz-ours: #7cc142;
+    --viz-ours-soft: #34501f;
+    --viz-baseline: #52525b;
   }
 }
-
-/* =============================================================================
-   TAILWIND THEME INTEGRATION
-   ============================================================================= */
 
 @theme inline {
   --color-background: var(--color-background);
   --color-foreground: var(--color-foreground);
   --color-muted: var(--color-muted);
+  --color-faint: var(--color-faint);
   --color-border: var(--color-border);
   --color-card: var(--color-card);
+  --color-subtle: var(--color-subtle);
   --color-primary: var(--color-primary);
   --color-apple: var(--color-apple);
   --color-orange: var(--color-orange);
   --color-pear: var(--color-pear);
+  --color-pear-ink: var(--color-pear-ink);
+  --color-pear-tint: var(--color-pear-tint);
+  --color-danger: var(--color-danger);
 
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
@@ -75,115 +85,80 @@
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
-  --radius-xl: var(--radius-xl);
 }
 
 /* =============================================================================
-   BASE STYLES
+   BASE
    ============================================================================= */
 
 body {
   background: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+  font-feature-settings: "tnum";
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-pear);
+  outline-offset: 2px;
 }
 
 /* =============================================================================
-   COMPONENT STYLES
+   COMPONENTS
    ============================================================================= */
 
-/* Cards */
-.card {
+.panel {
   background: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
-.card:hover {
-  box-shadow: var(--shadow-md);
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-/* Metric Cards */
-.metric-card {
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 1.5rem;
-  box-shadow: var(--shadow-sm);
-  transition: all 0.2s ease;
-}
-
-.metric-card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-
-/* Buttons */
 .btn-primary {
   background: var(--color-primary);
-  color: white;
-  padding: 0.625rem 1.25rem;
-  border-radius: var(--radius-md);
-  font-weight: 500;
-  font-size: 0.875rem;
-  transition: background-color 0.2s ease, transform 0.1s ease;
-  cursor: pointer;
-  border: none;
+  color: var(--color-on-primary);
+  border: 1px solid var(--color-primary);
 }
 
 .btn-primary:hover {
   background: var(--color-primary-hover);
 }
 
-.btn-primary:active {
-  transform: scale(0.98);
-}
-
 .btn-secondary {
-  background: transparent;
+  background: var(--color-card);
   color: var(--color-foreground);
-  padding: 0.625rem 1.25rem;
-  border-radius: var(--radius-md);
-  font-weight: 500;
-  font-size: 0.875rem;
   border: 1px solid var(--color-border);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-  cursor: pointer;
 }
 
 .btn-secondary:hover {
   background: var(--color-card-hover);
-  border-color: var(--color-muted);
 }
 
-/* Text Colors */
 .text-muted {
   color: var(--color-muted);
 }
 
-.text-apple {
-  color: var(--color-apple);
-}
-
-.text-orange {
-  color: var(--color-orange);
-}
-
-.text-pear {
-  color: var(--color-pear);
-}
-
 /* =============================================================================
-   UTILITY ANIMATIONS
+   MOTION
    ============================================================================= */
 
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -192,7 +167,7 @@ body {
 }
 
 .animate-fade-in {
-  animation: fade-in 0.3s ease-out forwards;
+  animation: fade-in 0.25s ease-out both;
 }
 
 @keyframes pulse-subtle {
@@ -201,32 +176,18 @@ body {
     opacity: 1;
   }
   50% {
-    opacity: 0.7;
+    opacity: 0.4;
   }
 }
 
 .animate-pulse-subtle {
-  animation: pulse-subtle 2s ease-in-out infinite;
+  animation: pulse-subtle 1.4s ease-in-out infinite;
 }
 
-/* =============================================================================
-   SCROLLBAR STYLING
-   ============================================================================= */
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--color-muted);
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-pulse-subtle,
+  .animate-pulse {
+    animation: none;
+  }
 }

@@ -13,6 +13,8 @@
     "next": "16.1.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
+    "recharts": "^3.11.3",
+    "surrealdb": "2.2.2",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
